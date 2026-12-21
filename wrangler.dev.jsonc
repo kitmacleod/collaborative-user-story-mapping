@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Local development and tests only. Never deploy this file: DEV_FIXED_CODE lets anyone sign in.
+  "name": "storywall-dev",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardRoom"] }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "storywall", "database_id": "local", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "DEV_FIXED_CODE": "123456",
+    "BETTER_AUTH_SECRET": "local-development-only-secret-0123456789"
+  }
+}
