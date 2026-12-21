@@ -128,6 +128,7 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
                     ))}
                   </Fragment>
                 ))}
+                <div className="step-back" />
                 <button className="post begin" style={{ gridColumn: 1, gridRow: 2 }} disabled={!view.host} onClick={() => setOpen('settings')}><b>Begins</b>{meta.begins}</button>
                 <button className="post end" style={{ gridColumn: endCol, gridRow: 2 }} disabled={!view.host} onClick={() => setOpen('settings')}><b>Ends</b>{meta.ends}</button>
                 <div className="cell add-backbone" style={{ gridColumn: endCol, gridRow: 1 }}>
