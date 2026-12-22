@@ -143,6 +143,47 @@ describe('the live room', () => {
     phone.drop()
   })
 
+  it('keeps the host’s report text, one box at a time, with its line breaks', async () => {
+    const wall = (await open(board, host, 'wall')).client!, phone = (await open(board, guest)).client!
+    await wall.do({ op: 'meta.edit', report: { purpose: 'Choose what to build' } })
+    await wall.do({ op: 'meta.edit', report: { next: 'Ana  tries it\nBo reports back ' } })
+    expect((await phone.do({ op: 'meta.edit', report: { next: 'Mine now' } })).t).toBe('refused')
+    expect((await wall.do({ op: 'meta.edit', report: { next: 'x'.repeat(1501) } })).t).toBe('refused')
+    expect((await wall.do({ op: 'meta.edit', report: { next: 5 as any } })).t).toBe('refused')
+    wall.drop(); phone.drop()
+    const later = await open(board, guest)
+    expect((later.snap as any).meta.report).toEqual({ purpose: 'Choose what to build', next: 'Ana tries it\nBo reports back' })
+    later.client!.drop()
+  })
+
+  it('lets anyone sort notes into themes, with votes of their own', async () => {
+    const phone = (await open(board, await signIn('Sorter').then(async (c) => { await post(`/api/join/${code}`, {}, c); return c }))).client!
+    const theme = nid(), note = nid(), step = nid()
+    await phone.do({ op: 'card.add', id: theme, kind: 'theme', text: 'People feel unsafe alone' })
+    await phone.do({ op: 'card.add', id: note, kind: 'note', text: 'Nobody knows where I am' })
+    await phone.do({ op: 'card.add', id: step, kind: 'step', text: 'Walk there' })
+    expect(await phone.do({ op: 'card.sort', id: note, theme })).toMatchObject({ change: { card: { theme } } })
+    expect((await phone.do({ op: 'card.sort', id: note, theme: step })).t).toBe('refused')
+    expect((await phone.do({ op: 'card.sort', id: step, theme })).t).toBe('refused')
+    expect((await phone.do({ op: 'card.move', id: note, parent: step, release: null, pos: 1 }) as any).change.card.theme).toBe(theme)
+    const ids = Array.from({ length: 5 }, nid)
+    for (const [i, id] of ids.entries()) { await phone.do({ op: 'card.add', id, kind: 'note', text: `Another option ${i}` }); await phone.do({ op: 'card.vote', id, on: true }) }
+    expect((await phone.do({ op: 'card.vote', id: theme, on: true })).t).toBe('change')
+    expect((await phone.do({ op: 'card.vote', id: note, on: true })).t).toBe('refused')
+    phone.drop()
+  })
+
+  it('lets each person choose their own group, from the host’s list', async () => {
+    const wall = (await open(board, host, 'wall')).client!, opened = await open(board, guest), phone = opened.client!
+    const group = nid(), me = (opened.snap as any).me
+    expect((await phone.do({ op: 'meta.edit', groups: [{ id: group, name: 'Landowners' }] })).t).toBe('refused')
+    await wall.do({ op: 'meta.edit', groups: [{ id: group, name: 'Landowners' }, { id: nid(), name: ' ' }] })
+    expect((await phone.do({ op: 'speak', for: nid() })).t).toBe('refused')
+    expect(await phone.do({ op: 'speak', for: group })).toMatchObject({ change: { meta: { groups: [{ name: 'Landowners' }], speaksFor: { [me]: group } } } })
+    expect(await phone.do({ op: 'speak', for: null })).toMatchObject({ change: { meta: { speaksFor: { [me]: null } } } })
+    wall.drop(); phone.drop()
+  })
+
   it('survives rubbish', async () => {
     const phone = (await open(board, guest)).client!
     for (const op of [null, {}, { op: 'nope' }, { op: 'card.add', id: '../x', kind: 'note', text: 'A b' }, { op: 'card.move', id: 'x', pos: NaN }]) {

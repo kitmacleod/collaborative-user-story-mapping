@@ -53,9 +53,10 @@ export function toCsv({ meta, cards, releases }: Board): string {
   const map = layout(cards, releases)
   // A leading = + - @ would run as a formula in a spreadsheet.
   const q = (v: string | number) => `"${String(v).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`
-  const rows = [['Activity', 'Step', 'Release', 'Story', 'Type', 'Votes', 'Done', 'Added by']]
+  const rows = [['Activity', 'Step', 'Release', 'Story', 'Type', 'Theme', 'Votes', 'Done', 'Added by']]
+  const theme = new Map(map.themes.flatMap((t) => t.notes.map((n) => [n.id, t.theme.text])))
   const row = (a: string, s: string, r: string, c: Card) =>
-    rows.push([a, s, r, c.text, meta.legend[c.color], String(c.votes.length), c.done ? 'yes' : '', c.authorName])
+    rows.push([a, s, r, c.text, meta.legend[c.color], theme.get(c.id) ?? '', String(c.votes.length), c.done ? 'yes' : '', c.authorName])
   for (const g of map.groups) for (const s of g.steps) for (const r of [...map.releases, null]) {
     for (const c of map.cell(s.id, r?.id ?? null)) row(g.activity?.text ?? '', s.text, r?.name ?? '', c)
   }

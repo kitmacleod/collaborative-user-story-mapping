@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { NOTE_COLORS } from '../shared/model'
+import { MAX_GROUPS, NOTE_COLORS } from '../shared/model'
 import { toCsv, toStorymapMd } from '../shared/export'
 import { api, why, type BoardInfo, type Member } from './api'
-import { Dialog, download, go, toast } from './bits'
+import { Dialog, download, fileName, go, toast } from './bits'
 import { attempt } from './CardDialog'
 import type { Live, View } from './live'
 
@@ -16,7 +16,7 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
   useEffect(() => { api<Member[]>(`${path}/members`).then(setMembers, (e) => toast(why(e))) }, [path])
 
   const board = { meta: view.meta, cards: view.cards.values(), releases: view.releases.values() }
-  const file = (view.meta.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'map').slice(0, 60)
+  const file = fileName(view.meta.title)
   const relink = async (request: Promise<{ joinCode: string }>, said: string) => {
     try {
       const { joinCode } = await request
@@ -31,8 +31,8 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
       {view.host && (
         <form onSubmit={(e) => {
           e.preventDefault()
-          const { title, begins, ends, legend } = meta
-          void attempt(live.do({ op: 'meta.edit', title, begins, ends, legend }))
+          const { title, begins, ends, legend, groups } = meta
+          void attempt(live.do({ op: 'meta.edit', title, begins, ends, legend, ...(groups && { groups }) }))
           onClose()
         }}>
           <label>Map name<input required maxLength={80} value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label>
@@ -45,16 +45,27 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
               <label key={c}><span className={`chip c-${c}`} /><span className="sr">{c}</span><input required maxLength={30} value={meta.legend[c]} onChange={(e) => setMeta({ ...meta, legend: { ...meta.legend, [c]: e.target.value } })} /></label>
             ))}
           </fieldset>
+          <fieldset className="legend-edit"><legend>Groups people speak for</legend>
+            <p className="hint">For example landowners, volunteers or scientists. Phones ask each person to pick one, and the report shows which groups raised each theme. Leave this empty if it doesn’t matter.</p>
+            {(meta.groups ?? []).map((g, i, all) => (
+              <label key={g.id}><span className="sr">Group {i + 1}</span>
+                <input maxLength={40} autoFocus={!g.name && i === all.length - 1} value={g.name} onChange={(e) => setMeta({ ...meta, groups: all.map((x) => (x.id === g.id ? { ...x, name: e.target.value } : x)) })} />
+                <button type="button" className="quiet" aria-label={`Remove ${g.name || 'this group'}`} onClick={() => setMeta({ ...meta, groups: all.filter((x) => x.id !== g.id) })}>Remove</button>
+              </label>
+            ))}
+            {(meta.groups?.length ?? 0) < MAX_GROUPS && <button type="button" onClick={() => setMeta({ ...meta, groups: [...(meta.groups ?? []), { id: crypto.randomUUID(), name: '' }] })}>Add a group</button>}
+          </fieldset>
           <footer><button className="primary">Save settings</button></footer>
         </form>
       )}
       <section>
         <h3>Take it with you</h3>
         <div className="row">
+          <button className="primary" onClick={() => go(`/map/${live.board}/report`)}>Workshop report</button>
           <button onClick={() => download(`${file}.storymap.md`, toStorymapMd(board), 'text/markdown')}>Story map file (.md)</button>
           <button onClick={() => download(`${file}.csv`, toCsv(board), 'text/csv')}>Spreadsheet (.csv)</button>
         </div>
-        <p>The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.</p>
+        <p>The report is a short draft for Word or PDF, with every sticky in an appendix. The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.</p>
       </section>
       <section>
         <h3>People</h3>

@@ -82,7 +82,9 @@ export function Qr({ url }: { url: string }) {
   return src ? <img className="qr" src={src} alt="Code to scan with a phone camera to join this map" /> : <span className="qr" />
 }
 
-export function download(name: string, body: string, type: string) {
+export const fileName = (title: string) => (title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'map').slice(0, 60)
+
+export function download(name: string, body: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([body], { type }))
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()

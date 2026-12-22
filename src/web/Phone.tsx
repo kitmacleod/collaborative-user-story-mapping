@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { VOTES_EACH, mayEdit, type Card, type CardKind, type NoteColor } from '../shared/model'
 import { checkPoint } from '../shared/points'
 import { api, why, type Config } from './api'
@@ -11,7 +11,8 @@ const FOLLOW = 'follow'
 const TRAY = 'tray'
 
 export function Phone({ live, view, config, onWall }: { live: Live; view: View; config: Config; onWall: () => void }) {
-  const [tab, setTab] = useState<'say' | 'map'>('say')
+  const [tab, setTab] = useState<'say' | 'map' | 'themes'>('say')
+  const themes = view.map.themes.length > 0
   return (
     <div className="phone">
       <header>
@@ -20,13 +21,37 @@ export function Phone({ live, view, config, onWall }: { live: Live; view: View; 
       </header>
       {view.status !== 'live' && <p className="signal" role="status">No connection. {view.unsent ? 'Your stickies are kept here and will go up when you’re back.' : 'Trying again.'}</p>}
       {/* Kept mounted, so looking at the map doesn't lose a half-written sticky. */}
-      <div className="phone-tab" hidden={tab !== 'say'}><Say live={live} view={view} config={config} /></div>
+      <div className="phone-tab" hidden={tab !== 'say'}><SpeakFor live={live} view={view} /><Say live={live} view={view} config={config} /></div>
       {tab === 'map' && <div className="phone-tab"><MapList live={live} view={view} onWall={onWall} /></div>}
-      <nav>
+      {tab === 'themes' && <div className="phone-tab"><ThemeList live={live} view={view} /></div>}
+      <nav style={{ '--tabs': themes ? 3 : 2 } as CSSProperties}>
         <button aria-current={tab === 'say' ? 'page' : undefined} onClick={() => setTab('say')}>Add</button>
         <button aria-current={tab === 'map' ? 'page' : undefined} onClick={() => setTab('map')}>See the map</button>
+        {themes && <button aria-current={tab === 'themes' ? 'page' : undefined} onClick={() => setTab('themes')}>Themes</button>}
       </nav>
     </div>
+  )
+}
+
+/** Asked once, when the host has set up groups. */
+function SpeakFor({ live, view }: { live: Live; view: View }) {
+  const groups = view.meta.groups ?? []
+  const saved = view.meta.speaksFor?.[view.me]
+  const mine = groups.find((g) => g.id === saved)
+  const [asking, setAsking] = useState(false)
+  if (!groups.length) return null
+  const answered = saved === null || !!mine
+  const pick = (group: string | null) => { void attempt(live.do({ op: 'speak', for: group })); setAsking(false) }
+  if (answered && !asking) return <p className="speaks">{mine ? `Speaking for: ${mine.name}` : 'Not speaking for a group'} <button className="quiet" onClick={() => setAsking(true)}>Change</button></p>
+  return (
+    <section className="speak">
+      <h2>Who do you speak for today?</h2>
+      <div className="row">
+        {groups.map((g) => <button key={g.id} aria-pressed={saved === g.id} onClick={() => pick(g.id)}>{g.name}</button>)}
+        <button aria-pressed={saved === null} onClick={() => pick(null)}>None, or rather not say</button>
+      </div>
+      <p className="hint">The report shows what each group raised, not names. People in this workshop may still be able to tell.</p>
+    </section>
   )
 }
 
@@ -179,6 +204,33 @@ const PLACEHOLDER: Record<CardKind, string> = {
   step: 'What does someone do next? Start with a verb.',
   activity: 'What bigger goal do these steps add up to?',
   persona: 'Who is this about? A name and a few words.',
+  theme: 'What do these stickies say together?',
+}
+
+/* ---- Themes: vote on what the notes add up to, and help sort them ---- */
+
+function ThemeList({ live, view }: { live: Live; view: View }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const { themes, unsorted } = view.map
+  const used = themes.filter((t) => t.theme.votes.includes(view.me)).length
+  const card = open ? view.cards.get(open) : undefined
+  const row = (c: Card) => <li key={c.id} className={`c-${c.color}`}><button className="text" onClick={() => setOpen(c.id)}>{c.text}</button></li>
+  return (
+    <div className="list">
+      <p className="hint">{VOTES_EACH - used} of {VOTES_EACH} theme votes left. Tap a sticky to move it to another theme.</p>
+      {themes.map(({ theme, notes }) => (
+        <section key={theme.id}>
+          <ul><li className="k-theme">
+            <button className="text" onClick={() => setOpen(theme.id)}>{theme.text}</button>
+            <button className="vote" aria-pressed={theme.votes.includes(view.me)} aria-label={`Vote for ${theme.text}`} onClick={() => vote(live, theme, view.me)}>● {theme.votes.length}</button>
+          </li></ul>
+          <details><summary>{notes.length === 1 ? '1 sticky' : `${notes.length} stickies`}</summary><ul>{notes.map(row)}</ul></details>
+        </section>
+      ))}
+      {unsorted.length > 0 && <section><h2>Not in a theme yet ({unsorted.length})</h2><ul>{unsorted.map(row)}</ul></section>}
+      {card && <CardDialog key={card.id} live={live} view={view} card={card} onClose={() => setOpen(null)} />}
+    </div>
+  )
 }
 
 /* ---- Reading the map on a phone ---- */
@@ -186,7 +238,7 @@ const PLACEHOLDER: Record<CardKind, string> = {
 function MapList({ live, view, onWall }: { live: Live; view: View; onWall: () => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const { map } = view
-  const used = [...view.cards.values()].filter((c) => c.votes.includes(view.me)).length
+  const used = [...view.cards.values()].filter((c) => c.kind !== 'theme' && c.votes.includes(view.me)).length
   const card = open ? view.cards.get(open) : undefined
   const row = (c: Card) => (
     <li key={c.id} className={`c-${c.color}${c.done ? ' done' : ''}`}>

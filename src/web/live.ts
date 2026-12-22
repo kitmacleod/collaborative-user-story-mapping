@@ -207,6 +207,11 @@ export class Live {
         const card = cards.get(op.id)
         const { op: _, ...patch } = op
         if (card) cards.set(op.id, { ...card, ...patch })
+      } else if (op.op === 'card.sort') {
+        const card = cards.get(op.id)
+        if (card) cards.set(op.id, { ...card, theme: op.theme })
+      } else if (op.op === 'speak') {
+        meta = { ...meta, speaksFor: { ...meta.speaksFor, [me]: op.for } }
       } else if (op.op === 'card.vote') {
         const card = cards.get(op.id)
         if (card) cards.set(op.id, { ...card, votes: [...card.votes.filter((v) => v !== me), ...(op.on ? [me] : [])] })
@@ -219,8 +224,8 @@ export class Live {
       } else if (op.op === 'release.delete') releases.delete(op.id)
       else if (op.op === 'focus') meta = { ...meta, focus: op.step }
       else if (op.op === 'meta.edit') {
-        const { op: _, legend, ...patch } = op
-        meta = { ...meta, ...patch, legend: { ...meta.legend, ...legend } }
+        const { op: _, legend, report, ...patch } = op
+        meta = { ...meta, ...patch, legend: { ...meta.legend, ...legend }, report: { ...meta.report, ...report } }
       }
     }
     return { ...this.rest, meta, cards, releases, map: layout(cards.values(), releases.values()), unsent: this.pending.size, fresh: new Set(this.fresh) }

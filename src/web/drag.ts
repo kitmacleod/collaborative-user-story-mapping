@@ -3,14 +3,15 @@ import { byPos, type Card } from '../shared/model'
 import { attempt } from './CardDialog'
 import type { Live, View } from './live'
 
-export interface Drop { parent: string | null; release: string | null; pos: number; /** The card it lands next to, and on which side. */ near: string | null; after: boolean; zone: string }
+export interface Drop { parent: string | null; release: string | null; pos: number; /** The card it lands next to, and on which side. */ near: string | null; after: boolean; zone: string; /** Set on the themes board, where only the theme changes. */ theme?: string | null }
 export interface Dragging { card: Card; x: number; y: number; dx: number; dy: number; width: number; drop: Drop | null }
 
-/** `data-zone` on an element says what lands there: "note|step|release", "step|activity" or "activity". */
+/** `data-zone` on an element says what lands there: "note|step|release", "note|theme|id" on the themes board, "step|activity" or "activity". */
 function findDrop(card: Card, x: number, y: number, view: View): Drop | null {
   const zoneEl = document.elementsFromPoint(x, y).map((el) => el.closest<HTMLElement>('[data-zone]')).find((el) => el?.dataset.zone!.split('|')[0] === card.kind)
   if (!zoneEl) return null
   const zone = zoneEl.dataset.zone!
+  if (zone.startsWith('note|theme|')) return { theme: zone.split('|')[2] || null, parent: card.parent, release: card.release, pos: card.pos, near: null, after: false, zone }
   const [, parent = '', release = ''] = zone.split('|')
   const place = { parent: parent || null, release: release || null, zone }
   const { map } = view
@@ -68,8 +69,9 @@ export function useDrag(live: Live, view: View) {
       justDragged.current = true
       setTimeout(() => { justDragged.current = false })
       if (e.type === 'pointerup' && d.drop) {
-        const { parent, release, pos } = d.drop
-        void attempt(live.do({ op: 'card.move', id: d.card.id, parent, release, pos }))
+        const { parent, release, pos, theme } = d.drop
+        if (theme === undefined) void attempt(live.do({ op: 'card.move', id: d.card.id, parent, release, pos }))
+        else if (theme !== (d.card.theme ?? null)) void attempt(live.do({ op: 'card.sort', id: d.card.id, theme }))
       }
     }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && now.current) { start.current = null; set(null) } }

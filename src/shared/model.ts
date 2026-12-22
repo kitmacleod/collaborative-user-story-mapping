@@ -3,8 +3,11 @@
 export const NOTE_COLORS = ['yellow', 'green', 'pink', 'purple', 'sand'] as const
 export type NoteColor = (typeof NOTE_COLORS)[number]
 
-/** persona: who the story is about. activity > step: the backbone. note: a detail under a step. */
-export type CardKind = 'persona' | 'activity' | 'step' | 'note'
+/**
+ * persona: who the story is about. activity > step: the backbone. note: a detail under a step.
+ * theme: what a set of notes adds up to, named by the room once the map is full.
+ */
+export type CardKind = 'persona' | 'activity' | 'step' | 'note' | 'theme'
 
 export interface Card {
   id: string
@@ -15,6 +18,8 @@ export interface Card {
   parent: string | null
   /** Notes only. Null: not in a release yet. */
   release: string | null
+  /** Notes only. Missing until someone puts it in a theme. */
+  theme?: string | null
   pos: number
   /** Activities only: ids of the personas who do it. */
   personas: string[]
@@ -40,6 +45,26 @@ export interface Meta {
   /** The step the room is talking about. Phones follow it. */
   focus: string | null
   legend: Record<NoteColor, string>
+  /** The groups people speak for in the room, such as landowners. Not the same as the personas in the story. */
+  groups?: Group[]
+  /** Which group each person chose. Null: they'd rather not say. Missing: not asked yet. */
+  speaksFor?: Record<string, string | null>
+  /** The host's own words for the workshop report. Missing on maps nobody has written a report for. */
+  report?: Partial<ReportNotes>
+}
+
+export interface Group { id: string; name: string }
+export const MAX_GROUPS = 8
+
+export const REPORT_NOTE_MAX = 1500
+export interface ReportNotes {
+  /** What readers should take away. */
+  message: string
+  purpose: string
+  /** One action per line. */
+  next: string
+  /** Who took part and how, for the appendix. */
+  setting: string
 }
 
 export const DEFAULT_LEGEND: Meta['legend'] = {
@@ -50,6 +75,7 @@ export const DEFAULT_LEGEND: Meta['legend'] = {
   sand: 'Fact we know',
 }
 
+/** Each person has this many for the map, and as many again for the themes. */
 export const VOTES_EACH = 5
 export const MAX_CARDS = 3000
 
@@ -57,6 +83,7 @@ export type Op =
   | { op: 'card.add'; id: string; kind: CardKind; text: string; color?: NoteColor; parent?: string | null; release?: string | null }
   | { op: 'card.edit'; id: string; text?: string; color?: NoteColor; personas?: string[]; done?: boolean }
   | { op: 'card.move'; id: string; parent: string | null; release: string | null; pos: number }
+  | { op: 'card.sort'; id: string; theme: string | null }
   | { op: 'card.vote'; id: string; on: boolean }
   | { op: 'card.delete'; id: string }
   | { op: 'card.restore'; id: string }
@@ -64,7 +91,8 @@ export type Op =
   | { op: 'release.edit'; id: string; name?: string; outcome?: string; pos?: number }
   | { op: 'release.delete'; id: string }
   | { op: 'release.restore'; id: string }
-  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']> }
+  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']>; report?: Partial<ReportNotes>; groups?: Group[] }
+  | { op: 'speak'; for: string | null }
   | { op: 'focus'; step: string | null }
 
 export type Change =
@@ -97,6 +125,9 @@ export interface Layout {
   steps: Card[]
   releases: Release[]
   tray: Card[]
+  themes: { theme: Card; notes: Card[] }[]
+  /** Notes in no theme, in story order. */
+  unsorted: Card[]
   cell(step: string, release: string | null): Card[]
 }
 
@@ -125,10 +156,14 @@ export function layout(cards: Iterable<Card>, releaseList: Iterable<Release>): L
     if (list) list.push(c)
     else cells.set(key, [c])
   }
+  const cell = (step: string, release: string | null) => cells.get(`${step}|${release ?? ''}`) ?? []
+  const notes = [...steps.flatMap((s) => [...releases, null].flatMap((r) => cell(s.id, r?.id ?? null))), ...tray]
+  const themes = all.filter((c) => c.kind === 'theme').map((theme) => ({ theme, notes: notes.filter((n) => n.theme === theme.id) }))
+  const sorted = new Set(themes.flatMap((t) => t.notes))
   return {
     personas: all.filter((c) => c.kind === 'persona'),
-    groups, steps, releases, tray,
-    cell: (step, release) => cells.get(`${step}|${release ?? ''}`) ?? [],
+    groups, steps, releases, tray, themes, cell,
+    unsorted: notes.filter((n) => !sorted.has(n)),
   }
 }
 
