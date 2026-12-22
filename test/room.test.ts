@@ -1,6 +1,7 @@
 import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Op, ToClient } from '../src/shared/model'
+import { hasTables } from '../src/worker/auth'
 
 const ORIGIN = 'http://localhost'
 const app = (exports as any).default as Fetcher
@@ -53,7 +54,7 @@ const nid = () => crypto.randomUUID()
 let host = '', guest = '', stranger = '', board = '', code = ''
 beforeAll(async () => {
   host = await signIn('Host'); guest = await signIn('Guest'); stranger = await signIn('Stranger')
-  board = ((await (await post('/api/boards', { title: 'Booking' }, host)).json()) as any).id
+  board = ((await (await post('/api/boards', { title: 'Tool library' }, host)).json()) as any).id
   code = ((await (await call(`/api/boards/${board}`, {}, host)).json()) as any).joinCode
   expect((await post(`/api/join/${code}`, {}, guest)).status).toBe(200)
 })
@@ -161,5 +162,14 @@ describe('the live room', () => {
     expect(phone.closed).toBe(4403)
     expect((await post(`/api/join/${code}`, {}, leaver)).status).toBe(404)
     expect((await open(board, leaver)).status).toBe(404)
+  })
+})
+
+describe('before it is set up', () => {
+  it('says what is missing instead of breaking', async () => {
+    expect(await (await call('/api/config')).json()).toMatchObject({ hasTables: true, hasKey: true, email: true })
+    const db = (error: string) => ({ DB: { prepare: () => ({ all: async () => { throw new Error(error) } }) } }) as any
+    expect(await hasTables(db('D1_ERROR: no such table: board_member: SQLITE_ERROR'))).toBe(false)
+    await expect(hasTables(db('D1_ERROR: network'))).rejects.toThrow('network')
   })
 })

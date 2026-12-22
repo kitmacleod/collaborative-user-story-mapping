@@ -6,6 +6,7 @@ import { api, ApiError, why, type Config, type User } from './api'
 import { BoardPage } from './BoardPage'
 import { Home } from './Home'
 import { AskName, SignIn } from './SignIn'
+import { isSetUp, Setup } from './Setup'
 import { Notice, go, usePath } from './bits'
 
 function App() {
@@ -17,7 +18,8 @@ function App() {
   const load = useCallback(async () => {
     setProblem('')
     try {
-      const [c, s] = await Promise.all([api<Config>('config'), api<{ user: User } | null>('auth/get-session')])
+      const c = await api<Config>('config')
+      const s = isSetUp(c) ? await api<{ user: User } | null>('auth/get-session') : null
       setConfig(c)
       setUser(s?.user ?? null)
     } catch (e) { setProblem(why(e)) }
@@ -26,6 +28,8 @@ function App() {
 
   if (problem) return <Notice title="Can’t open Storywall" text={problem} action="Try again" onAction={load} />
   if (!config || user === undefined) return <div className="blank" aria-busy="true" />
+
+  if (!isSetUp(config)) return <Setup config={config} onCheck={load} />
 
   const joining = path.match(/^\/join\/([A-Za-z0-9]+)$/)?.[1]
   if (!user) return <SignIn config={config} joining={!!joining || path.startsWith('/map/')} onDone={load} />

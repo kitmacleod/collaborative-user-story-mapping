@@ -13,13 +13,13 @@
   },
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardRoom"] }],
-  // Paste the id printed by `npx wrangler d1 create storywall`.
+  // Found by name: create a D1 database called "storywall" first. See docs/put-it-online.md.
   "d1_databases": [
-    { "binding": "DB", "database_name": "storywall", "database_id": "PASTE_DATABASE_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "storywall", "migrations_dir": "migrations" }
   ],
   // Speech-to-text and splitting speech into single points.
   "ai": { "binding": "AI" },
-  // Sign-in codes. Needs a domain set up for Email Sending; see README.
+  // Sign-in codes. Needs a domain set up for Email Sending; see docs/put-it-online.md.
   "send_email": [{ "name": "EMAIL" }],
   // The address sign-in codes come from. Leave empty to switch email sign-in off.
   "vars": { "EMAIL_FROM": "" }

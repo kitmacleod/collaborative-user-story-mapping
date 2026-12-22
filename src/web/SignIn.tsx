@@ -33,7 +33,6 @@ export function SignIn({ config, joining, onDone }: { config: Config; joining: b
       onDone()
     })
   }
-  const none = !config.google && !config.github && !config.email
 
   return (
     <main className="signin">
@@ -52,7 +51,6 @@ export function SignIn({ config, joining, onDone }: { config: Config; joining: b
               <button className="big primary" disabled={busy}>Email me a code</button>
             </form>
           )}
-          {none && <p>No way to sign in is set up yet. The README lists the settings for Google, GitHub and email.</p>}
         </>}
         {sent && (
           <form onSubmit={check}>

@@ -2,6 +2,8 @@
 
 Collaborative user story mapping for 3 to 30 people in a room. The map is on a shared screen; everyone adds to it by talking into their phone.
 
+![A story map on the shared screen, with a code for joining on a phone](docs/shared-screen.png)
+
 - **One point per sticky.** What someone says is written down and split into separate points, each on its own sticky. They check it, then stick it up. The server refuses anything that is more than one point, a single word, or over 15 words.
 - **The whole map:** people, activities, steps, details, a beginning and an end, release lines with outcomes, five sticky colours whose meanings you can rename, five votes each, done marks, drag and drop, undo for deletes.
 - **Walk the map.** The host steps through the story and every phone follows, so new stickies land under the step being discussed. Stickies with no step wait in a side panel.
@@ -24,30 +26,17 @@ Speech-to-text runs on Cloudflare, so locally the phone view uses the browser's 
 
 ## Put it online
 
-It runs on [Cloudflare](https://dash.cloudflare.com). Use the Workers Paid plan for real workshops: the free plan can't email sign-in codes to people outside your account, and its limit of 10 ms of processing per request may be too low for speech.
+It runs on [Cloudflare](https://dash.cloudflare.com). **[Put Storywall online](docs/put-it-online.md)** is a step-by-step guide that needs only a web browser, and explains what each step is for.
 
-1. Sign in and create the database, then paste the `database_id` it prints into `wrangler.jsonc`:
-   ```sh
-   npx wrangler login
-   npx wrangler d1 create storywall
-   ```
-2. Set the key that protects sign-ins:
-   ```sh
-   openssl rand -base64 32 | npx wrangler secret put BETTER_AUTH_SECRET
-   ```
-3. Publish. It prints your address, such as `https://storywall.<you>.workers.dev`:
-   ```sh
-   npm run deploy
-   ```
-4. Turn on at least one way to sign in. Each appears on the sign-in page once its settings exist.
+If you'd rather use a terminal:
 
-| Way | Set up | Then run |
-|---|---|---|
-| GitHub | [New OAuth app](https://github.com/settings/applications/new), callback `https://<address>/api/auth/callback/github` | `npx wrangler secret put GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` |
-| Google | [New OAuth client](https://console.cloud.google.com/apis/credentials) (web application), redirect `https://<address>/api/auth/callback/google` | `npx wrangler secret put GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
-| Email | [Set up a domain for Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) | Set `EMAIL_FROM` in `wrangler.jsonc`, such as `hello@yourdomain.com`, and deploy again |
+```sh
+npx wrangler login
+npx wrangler d1 create storywall     # answer no if it offers to change the config
+npm run deploy                       # prints your address
+```
 
-If you change the address later, change the callback addresses too.
+Then open the address. Storywall lists what is still missing, with the exact values to use. Add each secret with `npx wrangler secret put <NAME>`.
 
 ## Who can do what
 
@@ -72,4 +61,8 @@ npm run typecheck
 npm run test:room    # 30 people at once, with npm run dev running
 ```
 
-Story mapping, and the terms used here, come from Jeff Patton's *User Story Mapping*. No text or pictures from his plugin are included; that material is CC BY-NC 4.0.
+[How Storywall is built, and why](docs/how-storywall-is-built.md) covers the architecture, the decisions behind it, and which parts are solid or still basic.
+
+## Credits
+
+Story mapping comes from Jeff Patton, and his Story Mapping plugin for Claude guided this app. His material is free to share and adapt with credit for non-commercial use only. [Credits](CREDITS.md) says what was used and what the licence allows.

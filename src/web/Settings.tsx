@@ -37,8 +37,8 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
         }}>
           <label>Map name<input required maxLength={80} value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label>
           <div className="row">
-            <label>The story begins when<input maxLength={120} placeholder="A child wakes up ill" value={meta.begins} onChange={(e) => setMeta({ ...meta, begins: e.target.value })} /></label>
-            <label>It ends when<input maxLength={120} placeholder="The child has been seen" value={meta.ends} onChange={(e) => setMeta({ ...meta, ends: e.target.value })} /></label>
+            <label>The story begins when<input maxLength={120} placeholder="A shelf needs putting up" value={meta.begins} onChange={(e) => setMeta({ ...meta, begins: e.target.value })} /></label>
+            <label>It ends when<input maxLength={120} placeholder="The drill is back on its hook" value={meta.ends} onChange={(e) => setMeta({ ...meta, ends: e.target.value })} /></label>
           </div>
           <fieldset className="legend-edit"><legend>What the colours mean</legend>
             {NOTE_COLORS.map((c) => (

@@ -1,4 +1,4 @@
-export interface Config { google: boolean; github: boolean; email: boolean; listens: boolean; dev: boolean }
+export interface Config { google: boolean; github: boolean; email: boolean; listens: boolean; dev: boolean; hasTables: boolean; hasKey: boolean }
 export interface User { id: string; name: string; email: string }
 export interface BoardInfo { id: string; title: string; host: boolean; joinCode: string }
 export interface BoardListing { id: string; title: string; mine: number; host: string; createdAt: number }

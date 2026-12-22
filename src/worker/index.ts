@@ -1,5 +1,5 @@
 import type { CardKind } from '../shared/model'
-import { auth, signInWays, type Mail } from './auth'
+import { auth, hasTables, signInWays, type Mail } from './auth'
 import { devCode, type Env } from './env'
 import { toPoints, transcribe } from './speech'
 
@@ -67,7 +67,9 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.slice('/api/'.length)
   const method = request.method
 
-  if (path === 'config') return json({ ...signInWays(env, url), listens: !!env.AI, dev: !!devCode(env, url) })
+  if (path === 'config') {
+    return json({ ...signInWays(env, url), listens: !!env.AI, dev: !!devCode(env, url), hasTables: await hasTables(env), hasKey: !!env.BETTER_AUTH_SECRET })
+  }
   if (path.startsWith('auth/')) {
     const mail: Mail = {}
     const response = await auth(env, url, mail).handler(request as Request)

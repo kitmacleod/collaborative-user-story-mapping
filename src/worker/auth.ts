@@ -10,11 +10,22 @@ export function signInWays(env: Env, url: URL) {
   }
 }
 
+/** False until the SQL in migrations has been run. Any other database trouble is a real error. */
+export async function hasTables(env: Pick<Env, 'DB'>): Promise<boolean> {
+  try {
+    await env.DB.prepare('select 1 from board_member limit 1').all()
+    return true
+  } catch (error) {
+    if (String(error).includes('no such table')) return false
+    throw error
+  }
+}
+
 /** Filled in when a sign-in code couldn't be sent. better-auth logs the error but still answers "success". */
 export interface Mail { problem?: string }
 
 export function auth(env: Env, url: URL, mail: Mail = {}) {
-  if (!env.BETTER_AUTH_SECRET) throw new Error('BETTER_AUTH_SECRET is not set. See README, "Put it online".')
+  if (!env.BETTER_AUTH_SECRET) throw new Error('BETTER_AUTH_SECRET is not set. See docs/put-it-online.md.')
   const fixed = devCode(env, url)
   const ways = signInWays(env, url)
   return betterAuth({

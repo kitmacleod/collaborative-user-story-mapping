@@ -96,6 +96,15 @@ label > input:not([type='checkbox']), label > select, label > textarea { margin-
 .maps strong { font-size: 1.15rem; }
 .maps span { color: var(--ink-soft); }
 
+.setup { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.5rem; display: grid; gap: 1.25rem; justify-items: start; }
+.setup h1 { font-size: 2.2rem; font-stretch: 85%; line-height: 1.05; }
+.setup h2 { font-size: 1.2rem; }
+.setup ol { display: grid; gap: 1.5rem; padding-left: 1.4rem; width: 100%; }
+.setup li { display: list-item; }
+.setup li > * + * { margin-top: .5rem; }
+.copy { display: flex; gap: .5rem; align-items: center; }
+.copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; padding: .55rem .7rem; background: #fff; border: 1.5px solid var(--ink); }
+
 /* ---- The shared screen ---- */
 .wall { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; padding: .55rem .9rem; background: var(--paper); font-size: .92rem; }

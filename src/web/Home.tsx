@@ -27,7 +27,7 @@ export function Home({ user, onSignOut }: { user: User; onSignOut: () => void })
           } catch (x) { setProblem(why(x)) }
         }}>
           <label htmlFor="title">Whose story are you telling?</label>
-          <input id="title" required maxLength={80} placeholder="A parent books a clinic visit" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input id="title" required maxLength={80} placeholder="A neighbour borrows a drill" value={title} onChange={(e) => setTitle(e.target.value)} />
           <label className="check"><input type="checkbox" checked={example} onChange={(e) => setExample(e.target.checked)} /> Fill it with an example to try things out</label>
           <button className="primary">Start a map</button>
         </form>

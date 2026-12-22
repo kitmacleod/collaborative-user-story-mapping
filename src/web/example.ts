@@ -1,30 +1,29 @@
 import type { NoteColor, Op } from '../shared/model'
 import type { Live } from './live'
 
-/** A small worked map: a parent books a clinic visit. */
+/** A small worked map: someone borrows a drill from a neighbourhood tool library. */
 export function addExample(live: Live) {
   const id = () => crypto.randomUUID()
   const send = (op: Op) => void live.do(op)
-  send({ op: 'meta.edit', begins: 'A child wakes up ill', ends: 'The child has been seen' })
-  const parent = id(), desk = id()
-  send({ op: 'card.add', id: parent, kind: 'persona', text: 'Dee, a busy parent' })
-  send({ op: 'card.add', id: desk, kind: 'persona', text: 'Front desk staff' })
+  send({ op: 'meta.edit', begins: 'A shelf needs putting up', ends: 'The drill is back on its hook' })
+  const borrower = id(), volunteer = id()
+  send({ op: 'card.add', id: borrower, kind: 'persona', text: 'Priya, just moved in' })
+  send({ op: 'card.add', id: volunteer, kind: 'persona', text: 'Volunteer in the tool shed' })
   const first = id(), later = id()
-  send({ op: 'release.add', id: first, name: 'One clinic', outcome: 'Parents book without phoning' })
-  send({ op: 'release.add', id: later, name: 'Every clinic', outcome: 'Fewer missed visits' })
+  send({ op: 'release.add', id: first, name: 'One street', outcome: 'Neighbours borrow instead of buying' })
+  send({ op: 'release.add', id: later, name: 'Whole town', outcome: 'Tools come back on time without chasing' })
   const map: [string, string[], [string, [string, NoteColor, string | null][]][]][] = [
-    ['Decide to see someone', [parent], [
-      ['Describe the symptoms', [['Pick from common symptoms', 'yellow', first], ['Add a photo', 'green', later], ['Parent isn’t sure it’s serious', 'pink', later]]],
-      ['Check if a visit is needed', [['Show when to call an ambulance', 'yellow', first], ['Who signs off the advice?', 'purple', null]]],
+    ['Find the right tool', [borrower], [
+      ['Say what the job is', [['Search by job, like “hang a shelf”', 'yellow', first], ['Ask a handy neighbour', 'green', later], ['Doesn’t know the tool’s name', 'pink', first]]],
+      ['Choose a tool', [['Show which tools are in the shed', 'yellow', first], ['See how hard it is to use', 'yellow', later], ['Do we lend power saws?', 'purple', null]]],
     ]],
-    ['Book a visit', [parent], [
-      ['Choose the child', [['Remember children from last time', 'yellow', first], ['Book two children together', 'green', later]]],
-      ['Pick a time', [['See today’s free slots', 'yellow', first], ['Someone else takes the slot', 'pink', first], ['Filter by doctor', 'yellow', later], ['Most bookings are before 9am', 'sand', null]]],
-      ['Get a confirmation', [['Receive a text straight away', 'yellow', first], ['Add it to a calendar', 'yellow', later]]],
+    ['Borrow it', [borrower, volunteer], [
+      ['Reserve it for a day', [['Hold it until the shed closes', 'yellow', first], ['The last person still has it', 'pink', first], ['Swap days with a neighbour', 'green', later]]],
+      ['Collect it from the shed', [['Tick off the parts together', 'yellow', first], ['The shed opens on Saturdays', 'sand', null]]],
     ]],
-    ['Come to the clinic', [parent, desk], [
-      ['Arrive and check in', [['Tell the desk you’re here', 'yellow', first], ['Check in from the car park', 'green', later]]],
-      ['See the doctor', [['Doctor reads the symptoms first', 'yellow', first]]],
+    ['Bring it back', [borrower, volunteer], [
+      ['Return it', [['Remind them the evening before', 'yellow', first], ['Leave it in a locker', 'green', later]]],
+      ['Check it still works', [['Report a broken part', 'pink', first], ['Show the next person it’s free', 'yellow', later]]],
     ]],
   ]
   for (const [text, personas, steps] of map) {

@@ -4,11 +4,11 @@ import { toPoints } from '../src/worker/speech'
 
 describe('one point per sticky', () => {
   it.each([
-    'Pick the child from saved profiles',
-    'What if two people book the same slot?',
+    'Show which tools are in the shed',
+    'What if two people want the same drill?',
     'Search and filter the results',
     'Get a reminder by text, e.g. the day before',
-    'Costs £2.50 per booking',
+    'Costs £2.50 per day',
   ])('lets "%s" up', (text) => expect(checkPoint(text).stop).toBeNull())
 
   it.each([
@@ -17,17 +17,17 @@ describe('one point per sticky', () => {
     ['Pick a time. Get a text.', /2 points/],
     ['Pick a time and then get a text', /2 points/],
     ['Pick a time; pay online; get a text', /3 points/],
-    ['Choose the clinic\nChoose the doctor', /2 points/],
-    ['The parent who is in a hurry wants to find a slot that suits them before they have to go to work', /Too long/],
+    ['Choose the drill\nChoose the drill bits', /2 points/],
+    ['The neighbour who is in a hurry wants to find a tool that suits them before they have to go to work', /Too long/],
   ])('stops "%s"', (text, why) => expect(checkPoint(text).stop).toMatch(why))
 
   it('nudges, but does not stop, vague verbs in the backbone', () => {
-    expect(checkPoint('Manage bookings', 'step')).toEqual({ stop: null, tip: expect.stringContaining('vague') })
+    expect(checkPoint('Manage loans', 'step')).toEqual({ stop: null, tip: expect.stringContaining('vague') })
   })
 
   it('splits speech into separate tidy notes that each pass', () => {
-    const notes = splitPoints('Um, so the parent picks the child and then they see free slots. Also, get a text reminder.')
-    expect(notes).toEqual(['The parent picks the child', 'They see free slots', 'Get a text reminder'])
+    const notes = splitPoints('Um, so the neighbour picks the tool and then they see free days. Also, get a text reminder.')
+    expect(notes).toEqual(['The neighbour picks the tool', 'They see free days', 'Get a text reminder'])
     for (const n of notes) expect(checkPoint(n).stop).toBeNull()
   })
 })
@@ -45,6 +45,6 @@ describe('splitting with the language model', () => {
     expect(await toPoints(withModel(async () => ({ response: { notes: [] } })), said, 'note')).toEqual(plain)
   })
   it('leaves one clean point in their own words, without asking the model', async () => {
-    expect(await toPoints(withModel(async () => { throw new Error('should not be asked') }), 'see the next free slot', 'note')).toEqual(['See the next free slot'])
+    expect(await toPoints(withModel(async () => { throw new Error('should not be asked') }), 'see the next free day', 'note')).toEqual(['See the next free day'])
   })
 })
