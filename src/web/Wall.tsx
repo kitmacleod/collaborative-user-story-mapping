@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NOTE_COLORS, type Card, type NoteColor, type Release } from '../shared/model'
 import type { BoardInfo } from './api'
 import { Qr, go } from './bits'
@@ -14,6 +14,7 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
   const { map, meta } = view
   const [open, setOpen] = useState<Open>(null)
   const [only, setOnly] = useState<NoteColor | null>(null)
+  const [sorting, setSorting] = useState(false)
   const [side, setSide] = useState(true)
   const { dragging, grab, dragged } = useDrag(live, view)
   const { frame, content, zoom, setZoom } = useZoom()
@@ -75,18 +76,20 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
             <button key={c} className={`filter c-${c}`} aria-pressed={only === c} onClick={() => setOnly(only === c ? null : c)}>{meta.legend[c]}</button>
           ))}
         </div>
-        <div className="zoom" role="group" aria-label="Zoom">
+        <div className="zoom" role="group" aria-label="Zoom" hidden={sorting}>
           <button aria-label="Zoom out" onClick={() => setZoom(Math.max(0.4, zoom - 0.1))}>−</button>
           <button onClick={() => setZoom(null)}>Fit</button>
           <button aria-label="Zoom in" onClick={() => setZoom(Math.min(2, zoom + 0.1))}>+</button>
         </div>
-        {view.host && at < 0 && map.steps.length > 0 && <button onClick={() => walk(0)}>Walk the map</button>}
+        {map.steps.length > 0 && <button aria-pressed={sorting} onClick={() => setSorting(!sorting)}>{sorting ? 'Back to the map' : 'Themes'}</button>}
+        {view.host && !sorting && at < 0 && map.steps.length > 0 && <button onClick={() => walk(0)}>Walk the map</button>}
         <button onClick={() => setOpen('settings')}>{view.host ? 'Settings' : 'Export and people'}</button>
         <button onClick={() => setSide(!side)} aria-expanded={side}>{side ? 'Hide side panel' : `Side panel${map.tray.length ? ` (${map.tray.length})` : ''}`}</button>
       </header>
 
       <div className="wall-main">
-        <div className="scroller" ref={frame}>
+        {sorting && <Themes view={view} sticky={sticky} over={dragging?.drop?.zone} onOpen={openCard} onAdd={() => setOpen({ draft: { kind: 'theme', parent: null, release: null } })} />}
+        <div className="scroller" ref={frame} hidden={sorting}>
           <div className="map" ref={content} style={{ zoom, '--cols': endCol - 2 } as CSSProperties}>
             <div className="people-row">
               {map.personas.map((p) => <button key={p.id} className="card k-persona" onClick={() => setOpen({ card: p.id })}>{p.text}</button>)}
@@ -169,10 +172,10 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
 
         {side && (
           <aside>
-            <section className="tray" data-zone="note||">
+            {sorting ? <section className="tray"><h2>Finding themes</h2><p>Read the stickies, then group the ones that say the same thing. Name each group with what they say together, and vote on the themes that matter most. Anyone can move a sticky, here or on their phone.</p></section> : <section className="tray" data-zone="note||">
               <h2>To place{map.tray.length > 0 && ` (${map.tray.length})`}</h2>
               {map.tray.length ? <div className="tray-list">{map.tray.map(sticky)}</div> : <p>Stickies that aren’t under a step yet wait here. Drag them onto the map.</p>}
-            </section>
+            </section>}
             {info && (
               <section className="join">
                 <button className="qr-button" onClick={() => setOpen('join')} aria-label="Show the join code larger"><Qr url={joinUrl} /></button>
@@ -212,6 +215,28 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
           <span>{location.host}</span><strong className="code-text">{spaced(info.joinCode)}</strong><small>Click anywhere to go back to the map</small>
         </button>
       )}
+    </div>
+  )
+}
+
+/** The converging step: the room sorts stickies into themes and names what each one says. */
+function Themes({ view, sticky, over, onOpen, onAdd }: { view: View; sticky: (c: Card) => ReactNode; over?: string; onOpen: (c: Card) => void; onAdd: () => void }) {
+  const { themes, unsorted } = view.map
+  const lane = (id: string, head: ReactNode, notes: Card[]) => (
+    <section key={id} className={`theme-lane${over === `note|theme|${id}` ? ' over' : ''}`} data-zone={`note|theme|${id}`}>
+      {head}
+      <div className="theme-notes">{notes.map(sticky)}</div>
+    </section>
+  )
+  return (
+    <div className="themes">
+      {lane('', <h2>Not in a theme yet ({unsorted.length})</h2>, unsorted)}
+      <div className="theme-lanes">{themes.map(({ theme, notes }) => lane(theme.id, (
+        <button className="card k-theme" onClick={() => onOpen(theme)}>
+          <span>{theme.text}</span>
+          <small>{notes.length === 1 ? '1 sticky' : `${notes.length} stickies`}{theme.votes.length > 0 && <b className="votes">{theme.votes.length === 1 ? '1 vote' : `${theme.votes.length} votes`}</b>}</small>
+        </button>
+      ), notes))}<button className="ghost" onClick={onAdd}>Add a theme</button></div>
     </div>
   )
 }

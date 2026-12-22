@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  DEFAULT_LEGEND, MAX_CARDS, NOTE_COLORS, REPORT_NOTE_MAX, VOTES_EACH, mayEdit,
+  DEFAULT_LEGEND, MAX_CARDS, MAX_GROUPS, NOTE_COLORS, REPORT_NOTE_MAX, VOTES_EACH, mayEdit,
   type Card, type Change, type Meta, type NoteColor, type Op, type Person, type Release, type Screen, type ToClient, type ToServer,
 } from '../shared/model'
 import { checkPoint } from '../shared/points'
@@ -12,7 +12,7 @@ interface Who { id: string; name: string; host: boolean; screen: Screen }
 class Refused extends Error {}
 
 const REPORT_KEYS = ['message', 'purpose', 'next', 'setting'] as const
-const KINDS = ['persona', 'activity', 'step', 'note']
+const KINDS = ['persona', 'activity', 'step', 'note', 'theme']
 const str = (v: unknown, max: number, what: string): string => {
   if (typeof v !== 'string') throw new Refused(`Missing ${what}.`)
   const s = v.replace(/\s+/g, ' ').trim()
@@ -169,13 +169,20 @@ export class BoardRoom extends DurableObject<Env> {
         if (release && !this.releases.has(release)) throw new Refused('That release was just deleted.')
         return this.setCard({ ...card, parent, release: card.kind === 'note' ? release : null, pos: position(op.pos) })
       }
+      case 'card.sort': {
+        const card = this.card(op.id)
+        const theme = idOrNull(op.theme)
+        if (card.kind !== 'note') throw new Refused('Only stickies can go in a theme.')
+        if (theme && this.cards.get(theme)?.kind !== 'theme') throw new Refused('That theme was just deleted.')
+        return this.setCard({ ...card, theme })
+      }
       case 'card.vote': {
         const card = this.card(op.id)
         const has = card.votes.includes(who.id)
         if (has === !!op.on) return null
         if (op.on) {
           let used = 0
-          for (const c of this.cards.values()) if (c.votes.includes(who.id)) used++
+          for (const c of this.cards.values()) if ((c.kind === 'theme') === (card.kind === 'theme') && c.votes.includes(who.id)) used++
           if (used >= VOTES_EACH) throw new Refused(`You’ve used all ${VOTES_EACH} votes. Take one back first.`)
         }
         return this.setCard({ ...card, votes: op.on ? [...card.votes, who.id] : card.votes.filter((v) => v !== who.id) })
@@ -232,11 +239,20 @@ export class BoardRoom extends DurableObject<Env> {
           const label = op.legend?.[c]
           if (label !== undefined) next.legend[c] = str(label, 30, 'colour name') || DEFAULT_LEGEND[c]
         }
+        if (op.groups !== undefined) {
+          if (!Array.isArray(op.groups) || op.groups.length > MAX_GROUPS) throw new Refused(`Keep it to ${MAX_GROUPS} groups.`)
+          next.groups = op.groups.map((g) => ({ id: id(g?.id), name: str(g?.name, 40, 'group name') })).filter((g) => g.name)
+        }
         for (const key of REPORT_KEYS) {
           const words = op.report?.[key]
           if (words !== undefined) next.report = { ...next.report, [key]: prose(words, REPORT_NOTE_MAX, 'report text') }
         }
         return this.setMeta(next)
+      }
+      case 'speak': {
+        const group = idOrNull(op.for)
+        if (group && !this.meta.groups?.some((g) => g.id === group)) throw new Refused('That group was just removed. Pick another.')
+        return this.setMeta({ ...this.meta, speaksFor: { ...this.meta.speaksFor, [who.id]: group } })
       }
       case 'focus': {
         hostOnly()

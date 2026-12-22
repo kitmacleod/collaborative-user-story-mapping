@@ -64,7 +64,7 @@ export function checkPoint(raw: string, kind: CardKind = 'note'): PointCheck {
   const n = pieces(text).length
   if (n > 1) return no(`That’s ${n} points. Put each one on its own sticky.`)
   if (count > MAX_WORDS || text.length > MAX_CHARS) return no(`Too long to read across a room. Keep it under ${MAX_WORDS + 1} words.`)
-  if (kind !== 'note') {
+  if (kind === 'activity' || kind === 'step') {
     if (VAGUE.test(text)) return { stop: null, tip: `“${words(text)[0]}” is vague. What are they really doing?` }
     if (/^(the|a|an|our|my)\b/i.test(text)) return { stop: null, tip: 'Start with a verb: what does someone do here?' }
   }

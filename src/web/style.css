@@ -173,6 +173,18 @@ label > input:not([type='checkbox']), label > select, label > textarea { margin-
 .post.begin, .post.begin:hover:not(:disabled) { background: #1f7a4d; color: #fff; border-radius: 41px; }
 .post.end, .post.end:hover:not(:disabled) { background: var(--stop); color: #fff; clip-path: polygon(16% 0, 84% 0, 100% 24%, 100% 76%, 84% 100%, 16% 100%, 0 76%, 0 24%); padding-inline: 14px; }
 
+/* Themes: unsorted stickies stay on the left, and themes wrap so the room can see them all. */
+.themes { display: grid; grid-template-columns: minmax(230px, 27%) minmax(0, 1fr); min-height: 0; }
+.themes > * { overflow: auto; padding: 14px; }
+.themes > .theme-lane { background: rgb(255 255 255 / .45); }
+.theme-lane { display: grid; align-content: start; gap: 12px; padding: 8px; min-height: 170px; }
+.theme-lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); grid-auto-rows: max-content; gap: 14px; align-items: start; }
+.theme-lanes > .ghost { min-height: 84px; }
+.theme-lane.over { background: rgb(23 38 46 / .12); }
+.theme-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; align-items: start; }
+.k-theme, .card.k-theme:hover { background: var(--ink); color: #fff; }
+.card.k-theme { font-size: 17px; font-weight: 700; min-height: 84px; }
+
 /* Release lines are strips of painter's tape across the wall. */
 .tape {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: 6px -6px 12px; padding: 0 14px; background: var(--tape); color: #fff;
@@ -238,7 +250,7 @@ aside p { font-size: .92rem; color: var(--ink-soft); }
 .checks { display: grid; gap: .4rem; }
 .checks legend, .legend-edit legend { font-weight: 600; margin-bottom: .35rem; }
 .legend-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; }
-.legend-edit legend { grid-column: 1 / -1; }
+.legend-edit legend, .legend-edit .hint { grid-column: 1 / -1; }
 .legend-edit label { display: flex; align-items: center; gap: .5rem; }
 .legend-edit input { margin: 0 !important; }
 .members { width: 100%; max-height: 14rem; overflow: auto; }
@@ -254,9 +266,11 @@ aside p { font-size: .92rem; color: var(--ink-soft); }
 .phone > header h1 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone .signal { background: var(--stop); color: #fff; padding: .5rem 1rem; }
 .phone-tab { flex: 1; display: flex; flex-direction: column; gap: .8rem; padding: .3rem 1rem 6.5rem; }
-.phone nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
+.phone nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: repeat(var(--tabs, 2), 1fr); background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
 .phone nav button, .phone nav button:hover { border: 0; border-top: 4px solid transparent; border-radius: 0; padding: .85rem; background: none; }
 .phone nav button[aria-current] { border-top-color: var(--ink); }
+.speak { display: grid; gap: .6rem; background: var(--paper); padding: 1rem; }
+.speaks { color: var(--ink-soft); font-size: .95rem; }
 .target { display: grid; gap: .5rem; }
 .pads { position: relative; display: grid; gap: .8rem; }
 .pads .pad { justify-items: stretch; }

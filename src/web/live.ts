@@ -207,6 +207,11 @@ export class Live {
         const card = cards.get(op.id)
         const { op: _, ...patch } = op
         if (card) cards.set(op.id, { ...card, ...patch })
+      } else if (op.op === 'card.sort') {
+        const card = cards.get(op.id)
+        if (card) cards.set(op.id, { ...card, theme: op.theme })
+      } else if (op.op === 'speak') {
+        meta = { ...meta, speaksFor: { ...meta.speaksFor, [me]: op.for } }
       } else if (op.op === 'card.vote') {
         const card = cards.get(op.id)
         if (card) cards.set(op.id, { ...card, votes: [...card.votes.filter((v) => v !== me), ...(op.on ? [me] : [])] })

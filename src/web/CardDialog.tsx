@@ -6,12 +6,13 @@ import type { Live, View } from './live'
 
 export interface Draft { kind: CardKind; parent: string | null; release: string | null }
 
-const NAMES: Record<CardKind, string> = { persona: 'person', activity: 'activity', step: 'step', note: 'sticky' }
+const NAMES: Record<CardKind, string> = { persona: 'person', activity: 'activity', step: 'step', note: 'sticky', theme: 'theme' }
 const HINTS: Record<CardKind, string> = {
   persona: 'Who is this story about? A name and a few words.',
   activity: 'A bigger goal that groups some steps. Start with a verb.',
   step: 'What does someone do next? Start with a verb.',
   note: 'One point. Say it so it makes sense on its own.',
+  theme: 'What do these stickies say together? “Volunteers feel unsafe alone”, not just “Safety”.',
 }
 
 export async function attempt(result: Promise<string | null>): Promise<boolean> {
@@ -38,6 +39,7 @@ export function CardDialog({ live, view, card, draft, onClose }: { live: Live; v
   const [color, setColor] = useState<NoteColor>(card?.color ?? 'yellow')
   const [parent, setParent] = useState(card ? (card.parent ?? '') : (draft?.parent ?? ''))
   const [release, setRelease] = useState(card ? (card.release ?? '') : (draft?.release ?? ''))
+  const [theme, setTheme] = useState(card?.theme ?? '')
   const [personas, setPersonas] = useState(card?.personas ?? [])
   const { stop, tip } = checkPoint(text, kind)
   const split = splitPoints(text)
@@ -57,6 +59,7 @@ export function CardDialog({ live, view, card, draft, onClose }: { live: Live; v
       const pos = Math.max(0, ...siblings.map((s) => s.pos)) + 1
       jobs.push(attempt(live.do({ op: 'card.move', id: card.id, parent: parent || null, release: release || null, pos })))
     }
+    if (kind === 'note' && theme !== (card.theme ?? '')) jobs.push(attempt(live.do({ op: 'card.sort', id: card.id, theme: theme || null })))
     onClose()
     await Promise.all(jobs)
   }
@@ -106,6 +109,14 @@ export function CardDialog({ live, view, card, draft, onClose }: { live: Live; v
             )}
           </div>
         )}
+        {card && kind === 'note' && view.map.themes.length > 0 && (
+          <label>Theme
+            <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+              <option value="">Not in a theme yet</option>
+              {view.map.themes.map(({ theme: t }) => <option key={t.id} value={t.id}>{t.text}</option>)}
+            </select>
+          </label>
+        )}
         {kind === 'step' && (
           <label>Activity
             <select value={parent} onChange={(e) => setParent(e.target.value)}>
@@ -126,10 +137,10 @@ export function CardDialog({ live, view, card, draft, onClose }: { live: Live; v
         {card && (kind === 'step' || kind === 'activity') && (
           <div className="row"><button type="button" onClick={() => shift(-1)}>Move earlier</button><button type="button" onClick={() => shift(1)}>Move later</button></div>
         )}
-        {card && kind === 'note' && (
+        {card && (kind === 'note' || kind === 'theme') && (
           <div className="row">
             <button type="button" aria-pressed={card.votes.includes(view.me)} onClick={() => vote(live, card, view.me)}>{card.votes.includes(view.me) ? 'Take back vote' : 'Vote for this'} ({card.votes.length})</button>
-            <button type="button" aria-pressed={card.done} onClick={() => void attempt(live.do({ op: 'card.edit', id: card.id, done: !card.done }))}>{card.done ? 'Mark as not done' : 'Mark as done'}</button>
+            {kind === 'note' && <button type="button" aria-pressed={card.done} onClick={() => void attempt(live.do({ op: 'card.edit', id: card.id, done: !card.done }))}>{card.done ? 'Mark as not done' : 'Mark as done'}</button>}
           </div>
         )}
         <footer>

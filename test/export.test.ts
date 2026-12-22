@@ -31,6 +31,6 @@ it('writes the format the Story Mapping plugin reads', () => {
 it('writes a CSV that a spreadsheet won’t run as formulas', () => {
   const rows = toCsv(board).split('\r\n')
   expect(rows).toHaveLength(5)
-  expect(rows[1]).toBe('"Borrow it","Reserve a day","One street","Hold it until closing","Detail","0","","Sam"')
+  expect(rows[1]).toBe('"Borrow it","Reserve a day","One street","Hold it until closing","Detail","","0","","Sam"')
   expect(rows[4]).toContain(`"'=HYPERLINK(""x"")"`)
 })
