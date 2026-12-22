@@ -100,16 +100,23 @@ Your edit shows on your own screen immediately, layered over the last known map.
 - **Why:** undo can put everything back exactly as it was.
 - **Cost:** deleted text stays stored until the whole map is deleted.
 
+### 10. The report counts and quotes, and people interpret
+
+- **Chosen:** the [workshop report](workshop-report.md) is made by plain code in the browser. It counts and quotes the map, and leaves the meaning to four boxes the host fills in.
+- **Why:** readers want evidence they can check. Every quoted note has a number that leads to the full list in an appendix, and plain code can't make up a finding.
+- **Instead of:** asking a language model to write it. That could find themes across notes, but someone would have to check each claim, and the speech models are not yet proven here.
+- **Cost:** it doesn't group similar notes into themes. The Word file needs a library, which is only downloaded when someone asks for the file.
+
 ## How it was built and tested
 
 The code is in three layers: rules shared by both sides, the server, and the screens. Jeff Patton’s plugin resources supplied the story mapping ideas and the export format. [Credits](../CREDITS.md) says exactly what was used.
 
 | Check | What it covered | Result |
 | --- | --- | --- |
-| Automated tests, in Cloudflare’s own runtime | One-point rule, permissions, live updates, resending, undo, votes, export | 32 of 32 passed |
+| Automated tests, in Cloudflare’s own runtime | One-point rule, permissions, live updates, resending, undo, votes, export, report | 39 of 39 passed |
 | Simulated room of 30 on a local server | Everyone adding and voting at once, a third dropping out and rejoining | All 30 ended with the same 241 cards |
 | Speed in that same run | Phone to shared screen, with no internet in between | Half within 193 ms, 99% within 681 ms |
-| Walk-through in Chromium, desktop and imitation phone | Joining, posting, dragging, voting, undo, going offline | Worked, with a pretend answer from the speech model |
+| Walk-through in Chromium, desktop and imitation phone | Joining, posting, dragging, voting, undo, going offline, making a report | Worked, with a pretend answer from the speech model |
 
 Testing changed the design in a few places that are useful lessons:
 
@@ -142,6 +149,7 @@ The live map is the strongest part. “Robust” here means designed carefully a
 | --- | --- | --- |
 | Splitting rules | English only, based on joining words | Other languages, or stickies refused unfairly |
 | Hosts | One per map, with no handover | The host is ill or their laptop dies |
+| Report | Quotes and counts; no themes, no picture of the map; note numbers change if the map does | Large maps, or a report cited after the map has moved on |
 | History and backup | Undo for deletes, plus export; no import | Someone wants yesterday’s map back |
 | Two people editing one sticky | The later edit wins silently | Busy rewording sessions |
 | Weak signal | Only new stickies survive closing the page; moves, votes and rewording do not | Poor venue Wi-Fi |
@@ -192,5 +200,6 @@ The whole app is about 3,000 lines, and it can all be read on GitHub. This order
 3. [board.ts](../src/worker/board.ts): the live room. The `apply` function is the heart of the app.
 4. [live.ts](../src/web/live.ts): the browser’s side of the connection, including reconnecting and guessing ahead.
 5. [index.ts](../src/worker/index.ts): the front door, with every address the server answers.
-6. [voice.ts](../src/web/voice.ts) and [speech.ts](../src/worker/speech.ts): the phone and server halves of speech.
-7. [room.test.ts](../test/room.test.ts): the promises the app makes, written as tests.
+6. [report.ts](../src/shared/report.ts): how the report is worked out from the map.
+7. [voice.ts](../src/web/voice.ts) and [speech.ts](../src/worker/speech.ts): the phone and server halves of speech.
+8. [room.test.ts](../test/room.test.ts): the promises the app makes, written as tests.

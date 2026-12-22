@@ -24,7 +24,7 @@ export const REPORT_FIELDS: { key: keyof ReportNotes; ask: string; hint: string 
   { key: 'setting', ask: 'Who took part, and how?', hint: 'How people were chosen, who was missing, how long it took, and how they agreed to take part. Describe roles, not names.' },
 ]
 
-/** Enough to show the pattern while the main report stays at about two pages. */
+/** Enough to show the pattern while the main report stays at two or three pages. */
 const SHOWN = 5
 /** Order for the findings. Plain details (yellow) are counted in the story and listed in Appendix B. */
 const FINDINGS: NoteColor[] = ['pink', 'sand', 'green', 'purple']

@@ -9,6 +9,7 @@ Collaborative user story mapping for 3 to 30 people in a room. The map is on a s
 - **Walk the map.** The host steps through the story and every phone follows, so new stickies land under the step being discussed. Stickies with no step wait in a side panel.
 - **Sign in** with Google, GitHub or a code sent by email. Joining is a QR code or an 8-character code.
 - **Nothing gets lost.** Maps are saved as you go. If a phone loses signal its stickies wait on the phone and go up when it's back.
+- **Draft the report.** Storywall turns the map into a short report for Word or PDF: what people prioritised, what they said, the releases and the limits, with every note in an appendix. You add what it means and what happens next. [How the report works](docs/workshop-report.md).
 - **Export** a spreadsheet, or a `.storymap.md` file in the format used by [Jeff Patton's Story Mapping plugin for Claude](https://github.com/mrjeffpatton/Story-Mapping-Plugin-Resources).
 
 ## Try it on your computer
@@ -40,7 +41,7 @@ Then open the address. Storywall lists what is still missing, with the exact val
 
 ## Who can do what
 
-Anyone signed in with the join link can join. Everyone can add, move, vote and tick off. Only a sticky's author or the host can change its words or delete it. Only the host can change releases, settings, colours and the step in focus, or remove people. Removing someone also changes the join link.
+Anyone signed in with the join link can join. Everyone can add, move, vote and tick off. Only a sticky's author or the host can change its words or delete it. Only the host can change releases, settings, colours, the step in focus and their part of the report, or remove people. Removing someone also changes the join link.
 
 Recordings are sent to Cloudflare's speech model, turned into text and not stored. With the browser's own speech recognition, the browser's maker handles the sound instead.
 

@@ -57,4 +57,4 @@ The MIT licence doesn't cover Jeff Patton's material. His own licence, above, st
 
 ## Open source used
 
-[React](https://react.dev), [better-auth](https://www.better-auth.com), [qrcode](https://github.com/soldair/node-qrcode), the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) typeface, [Vite](https://vite.dev), [Vitest](https://vitest.dev), [TypeScript](https://www.typescriptlang.org) and [Wrangler](https://github.com/cloudflare/workers-sdk). Each has its own licence.
+[React](https://react.dev), [better-auth](https://www.better-auth.com), [qrcode](https://github.com/soldair/node-qrcode), [docx](https://github.com/dolanmiu/docx), the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) typeface, [Vite](https://vite.dev), [Vitest](https://vitest.dev), [TypeScript](https://www.typescriptlang.org) and [Wrangler](https://github.com/cloudflare/workers-sdk). Each has its own licence.
