@@ -51,7 +51,9 @@ The licence covers his material: the text, pictures, examples and files in his r
 
 Storywall was written by Claude (Anthropic) for Kit Macleod.
 
-It doesn't have a licence yet. Until one is added, people can read it on GitHub, but the usual copyright rules apply to reusing it.
+It is under the [MIT licence](LICENSE), copyright Kit Macleod. Anyone can use, change and share it, including commercially, as long as they keep the copyright and licence notice. It comes with no warranty.
+
+The MIT licence doesn't cover Jeff Patton's material. His own licence, above, still applies to anything that came from it.
 
 ## Open source used
 

@@ -44,6 +44,12 @@ Anyone signed in with the join link can join. Everyone can add, move, vote and t
 
 Recordings are sent to Cloudflare's speech model, turned into text and not stored. With the browser's own speech recognition, the browser's maker handles the sound instead.
 
+## Before you run a workshop
+
+Follow your organisation's research ethics and data protection procedures. If you aren't part of an organisation, follow recognised good practice, such as GOV.UK's guidance on [informed consent](https://www.gov.uk/service-manual/user-research/getting-users-consent-for-research) and [participants' data and privacy](https://www.gov.uk/service-manual/user-research/managing-user-research-data-participant-privacy), and Nielsen Norman Group's [guide to user research ethics](https://www.nngroup.com/articles/user-research-ethics/).
+
+Tell people beforehand that their name appears on the stickies they add, and that speech is sent to a service to be turned into text.
+
 ## How it works
 
 | Part | Where |
@@ -63,6 +69,8 @@ npm run test:room    # 30 people at once, with npm run dev running
 
 [How Storywall is built, and why](docs/how-storywall-is-built.md) covers the architecture, the decisions behind it, and which parts are solid or still basic.
 
-## Credits
+## Licence and credits
 
-Story mapping comes from Jeff Patton, and his Story Mapping plugin for Claude guided this app. His material is free to share and adapt with credit for non-commercial use only. [Credits](CREDITS.md) says what was used and what the licence allows.
+Storywall's code is under the [MIT licence](LICENSE).
+
+Story mapping comes from Jeff Patton, and his Story Mapping plugin for Claude guided this app. His material is free to share and adapt with credit for non-commercial use only. [Credits](CREDITS.md) says what was used and what his licence allows.
