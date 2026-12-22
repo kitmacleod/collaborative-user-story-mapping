@@ -219,8 +219,8 @@ export class Live {
       } else if (op.op === 'release.delete') releases.delete(op.id)
       else if (op.op === 'focus') meta = { ...meta, focus: op.step }
       else if (op.op === 'meta.edit') {
-        const { op: _, legend, ...patch } = op
-        meta = { ...meta, ...patch, legend: { ...meta.legend, ...legend } }
+        const { op: _, legend, report, ...patch } = op
+        meta = { ...meta, ...patch, legend: { ...meta.legend, ...legend }, report: { ...meta.report, ...report } }
       }
     }
     return { ...this.rest, meta, cards, releases, map: layout(cards.values(), releases.values()), unsent: this.pending.size, fresh: new Set(this.fresh) }

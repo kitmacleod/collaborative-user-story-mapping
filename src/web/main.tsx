@@ -35,8 +35,8 @@ function App() {
   if (!user) return <SignIn config={config} joining={!!joining || path.startsWith('/map/')} onDone={load} />
   if (!user.name.trim()) return <AskName onDone={load} />
   if (joining) return <Join code={joining} />
-  const board = path.match(/^\/map\/([0-9a-f-]{36})$/)?.[1]
-  if (board) return <BoardPage key={board} id={board} user={user} config={config} />
+  const [, board, report] = path.match(/^\/map\/([0-9a-f-]{36})(\/report)?$/) ?? []
+  if (board) return <BoardPage key={board} id={board} user={user} config={config} report={!!report} />
   return <Home user={user} onSignOut={load} />
 }
 

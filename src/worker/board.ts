@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  DEFAULT_LEGEND, MAX_CARDS, NOTE_COLORS, VOTES_EACH, mayEdit,
+  DEFAULT_LEGEND, MAX_CARDS, NOTE_COLORS, REPORT_NOTE_MAX, VOTES_EACH, mayEdit,
   type Card, type Change, type Meta, type NoteColor, type Op, type Person, type Release, type Screen, type ToClient, type ToServer,
 } from '../shared/model'
 import { checkPoint } from '../shared/points'
@@ -11,12 +11,19 @@ interface Who { id: string; name: string; host: boolean; screen: Screen }
 /** Thrown when an edit isn't allowed; the message goes back to the person who tried it. */
 class Refused extends Error {}
 
+const REPORT_KEYS = ['message', 'purpose', 'next', 'setting'] as const
 const KINDS = ['persona', 'activity', 'step', 'note']
 const str = (v: unknown, max: number, what: string): string => {
   if (typeof v !== 'string') throw new Refused(`Missing ${what}.`)
   const s = v.replace(/\s+/g, ' ').trim()
   if (s.length > max) throw new Refused(`Keep the ${what} under ${max} characters.`)
   return s
+}
+/** Several lines of text: tidied like str, but the line breaks stay. */
+const prose = (v: unknown, max: number, what: string): string => {
+  if (typeof v !== 'string') throw new Refused(`Missing ${what}.`)
+  if (v.length > max) throw new Refused(`Keep the ${what} under ${max} characters.`)
+  return v.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').trim()
 }
 const id = (v: unknown): string => {
   if (typeof v !== 'string' || !/^[\w-]{8,40}$/.test(v)) throw new Refused('That item isn’t valid.')
@@ -224,6 +231,10 @@ export class BoardRoom extends DurableObject<Env> {
         for (const c of NOTE_COLORS) {
           const label = op.legend?.[c]
           if (label !== undefined) next.legend[c] = str(label, 30, 'colour name') || DEFAULT_LEGEND[c]
+        }
+        for (const key of REPORT_KEYS) {
+          const words = op.report?.[key]
+          if (words !== undefined) next.report = { ...next.report, [key]: prose(words, REPORT_NOTE_MAX, 'report text') }
         }
         return this.setMeta(next)
       }

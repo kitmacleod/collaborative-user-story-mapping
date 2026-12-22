@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NOTE_COLORS } from '../shared/model'
 import { toCsv, toStorymapMd } from '../shared/export'
 import { api, why, type BoardInfo, type Member } from './api'
-import { Dialog, download, go, toast } from './bits'
+import { Dialog, download, fileName, go, toast } from './bits'
 import { attempt } from './CardDialog'
 import type { Live, View } from './live'
 
@@ -16,7 +16,7 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
   useEffect(() => { api<Member[]>(`${path}/members`).then(setMembers, (e) => toast(why(e))) }, [path])
 
   const board = { meta: view.meta, cards: view.cards.values(), releases: view.releases.values() }
-  const file = (view.meta.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'map').slice(0, 60)
+  const file = fileName(view.meta.title)
   const relink = async (request: Promise<{ joinCode: string }>, said: string) => {
     try {
       const { joinCode } = await request
@@ -51,10 +51,11 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
       <section>
         <h3>Take it with you</h3>
         <div className="row">
+          <button className="primary" onClick={() => go(`/map/${live.board}/report`)}>Workshop report</button>
           <button onClick={() => download(`${file}.storymap.md`, toStorymapMd(board), 'text/markdown')}>Story map file (.md)</button>
           <button onClick={() => download(`${file}.csv`, toCsv(board), 'text/csv')}>Spreadsheet (.csv)</button>
         </div>
-        <p>The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.</p>
+        <p>The report is a short draft for Word or PDF, with every sticky in an appendix. The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.</p>
       </section>
       <section>
         <h3>People</h3>

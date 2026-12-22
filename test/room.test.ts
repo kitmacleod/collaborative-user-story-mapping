@@ -143,6 +143,19 @@ describe('the live room', () => {
     phone.drop()
   })
 
+  it('keeps the host’s report text, one box at a time, with its line breaks', async () => {
+    const wall = (await open(board, host, 'wall')).client!, phone = (await open(board, guest)).client!
+    await wall.do({ op: 'meta.edit', report: { purpose: 'Choose what to build' } })
+    await wall.do({ op: 'meta.edit', report: { next: 'Ana  tries it\nBo reports back ' } })
+    expect((await phone.do({ op: 'meta.edit', report: { next: 'Mine now' } })).t).toBe('refused')
+    expect((await wall.do({ op: 'meta.edit', report: { next: 'x'.repeat(1501) } })).t).toBe('refused')
+    expect((await wall.do({ op: 'meta.edit', report: { next: 5 as any } })).t).toBe('refused')
+    wall.drop(); phone.drop()
+    const later = await open(board, guest)
+    expect((later.snap as any).meta.report).toEqual({ purpose: 'Choose what to build', next: 'Ana tries it\nBo reports back' })
+    later.client!.drop()
+  })
+
   it('survives rubbish', async () => {
     const phone = (await open(board, guest)).client!
     for (const op of [null, {}, { op: 'nope' }, { op: 'card.add', id: '../x', kind: 'note', text: 'A b' }, { op: 'card.move', id: 'x', pos: NaN }]) {

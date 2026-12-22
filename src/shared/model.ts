@@ -40,6 +40,19 @@ export interface Meta {
   /** The step the room is talking about. Phones follow it. */
   focus: string | null
   legend: Record<NoteColor, string>
+  /** The host's own words for the workshop report. Missing on maps nobody has written a report for. */
+  report?: Partial<ReportNotes>
+}
+
+export const REPORT_NOTE_MAX = 1500
+export interface ReportNotes {
+  /** What readers should take away. */
+  message: string
+  purpose: string
+  /** One action per line. */
+  next: string
+  /** Who took part and how, for the appendix. */
+  setting: string
 }
 
 export const DEFAULT_LEGEND: Meta['legend'] = {
@@ -64,7 +77,7 @@ export type Op =
   | { op: 'release.edit'; id: string; name?: string; outcome?: string; pos?: number }
   | { op: 'release.delete'; id: string }
   | { op: 'release.restore'; id: string }
-  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']> }
+  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']>; report?: Partial<ReportNotes> }
   | { op: 'focus'; step: string | null }
 
 export type Change =
