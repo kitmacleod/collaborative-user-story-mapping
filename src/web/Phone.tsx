@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { VOTES_EACH, mayEdit, type Card, type CardKind, type NoteColor } from '../shared/model'
+import { VOTES_EACH, asking, hasAgent, mayEdit, mayOf, ruleOf, RULES, type Card, type CardKind, type NoteColor, type Rule } from '../shared/model'
 import { checkPoint } from '../shared/points'
 import { api, why, type Config } from './api'
-import { Swatches, go, toast } from './bits'
+import { go, paper as paperOf, RulePicker, Swatches, toast } from './bits'
 import { attempt, CardDialog, removeCard, StepOptions, vote } from './CardDialog'
 import type { Live, View } from './live'
 import { listen, MAX_SECONDS, voiceMode, type Listening } from './voice'
@@ -60,6 +60,7 @@ function SpeakFor({ live, view }: { live: Live; view: View }) {
 function Say({ live, view, config }: { live: Live; view: View; config: Config }) {
   const [kind, setKind] = useState<CardKind>('note')
   const [color, setColor] = useState<NoteColor>('yellow')
+  const [rule, setRule] = useState<Rule>('goal')
   const [where, setWhere] = useState(FOLLOW)
   /** One entry per sticky. More than one when they said more than one thing. */
   const [notes, setNotes] = useState<string[]>([''])
@@ -72,10 +73,24 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
   const [mode] = useState(() => voiceMode(config.listens))
 
   const focused = view.meta.focus ? view.cards.get(view.meta.focus) : undefined
+  const agents = !!view.meta.agents
+  const asked = asking(view.meta, view.cards)
   const chosen = where === FOLLOW ? focused : where === TRAY ? undefined : view.cards.get(where)
   const checks = notes.map((n) => checkPoint(n, kind))
   const blank = notes.every((n) => !n.trim())
-  const ready = !blank && checks.every((c) => !c.stop)
+  const needsStep = kind === 'rule' && !(chosen && hasAgent(chosen))
+  const ready = !blank && !needsStep && checks.every((c) => !c.stop)
+
+  /* When the room is asked about an agent step, turn the pad to that question. Wait for an empty pad,
+     so nobody's words end up answering a different question from the one they heard. */
+  const question = asked ? `${asked.step.id}|${asked.rule.id}` : agents ? 'none' : 'off'
+  const turnedTo = useRef('off')
+  useEffect(() => {
+    if (!blank || phase !== 'idle' || turnedTo.current === question) return
+    turnedTo.current = question
+    if (asked) { setKind('rule'); setRule(asked.rule.id); setWhere(asked.step.id) }
+    else if (kind === 'rule') { setKind('note'); setWhere(FOLLOW) }
+  })
 
   useEffect(() => () => session.current?.cancel(), [])
   useEffect(() => {
@@ -123,8 +138,8 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
     setPhase('idle')
   }
   const post = () => {
-    const parent = kind === 'note' ? (chosen?.id ?? null) : kind === 'step' ? (chosen?.parent ?? null) : null
-    for (const text of notes) void attempt(live.do({ op: 'card.add', id: crypto.randomUUID(), kind, text: text.trim(), color, parent }))
+    const parent = kind === 'note' || kind === 'rule' ? (chosen?.id ?? null) : kind === 'step' ? (chosen?.parent ?? null) : null
+    for (const text of notes) void attempt(live.do({ op: 'card.add', id: crypto.randomUUID(), kind, text: text.trim(), color, parent, ...(kind === 'rule' && { rule }) }))
     setLeaving(notes[0]!)
     setTimeout(() => setLeaving(null), 450)
     setNotes([''])
@@ -135,17 +150,31 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
     setNotes(next.length ? next : [''])
   }
 
-  const paper = kind === 'note' ? `c-${color}` : `k-${kind}`
+  const paper = paperOf({ kind, color, rule })
   const busy = phase === 'listening' || phase === 'thinking'
   const mine = [...view.cards.values()].filter((c) => c.authorId === view.me).sort((a, b) => b.createdAt - a.createdAt).slice(0, 3)
 
   return <>
     <div className="target">
       <label><span className="sr">What are you adding?</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as CardKind)}>
+        <select value={kind} onChange={(e) => {
+          const next = e.target.value as CardKind
+          setKind(next)
+          if (next === 'rule') setWhere(focused && hasAgent(focused) ? focused.id : view.map.steps.find(hasAgent)?.id ?? FOLLOW)
+          else if (kind === 'rule') setWhere(FOLLOW)
+        }}>
           <option value="note">Detail under a step</option><option value="step">New step</option><option value="activity">New activity</option><option value="persona">New person</option>
+          {(kind === 'rule' || (agents && view.map.steps.some(hasAgent))) && <option value="rule">Rule for the agent</option>}
         </select>
       </label>
+      {kind === 'rule' && (
+        <label><span className="sr">Which step is it about?</span>
+          <select value={needsStep ? '' : where} onChange={(e) => setWhere(e.target.value)}>
+            {needsStep && <option value="">Choose a step the agent does</option>}
+            <StepOptions view={view} agents />
+          </select>
+        </label>
+      )}
       {kind === 'note' && (
         <label><span className="sr">Where does it go?</span>
           <select value={chosen || where !== FOLLOW ? where : FOLLOW} onChange={(e) => setWhere(e.target.value)}>
@@ -156,6 +185,8 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
         </label>
       )}
     </div>
+
+    {kind === 'rule' && chosen && <div className="question"><span>{chosen.text}</span><h2>{ruleOf(rule).ask}</h2></div>}
 
     <div className="pads">
       {leaving && <div className={`pad leaving ${paper}`} aria-hidden="true">{leaving}</div>}
@@ -175,6 +206,7 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
     </div>
 
     {kind === 'note' && <Swatches value={color} legend={view.meta.legend} onChange={setColor} />}
+    {kind === 'rule' && <RulePicker value={rule} onChange={setRule} disabled={busy} />}
     {problem && <p className="problem" role="alert">{problem}</p>}
 
     <div className="controls">
@@ -193,7 +225,7 @@ function Say({ live, view, config }: { live: Live; view: View; config: Config })
     {mine.length > 0 && (
       <section className="mine">
         <h2>You just added</h2>
-        <ul>{mine.map((c) => <li key={c.id}><span className={`chip ${c.kind === 'note' ? `c-${c.color}` : `k-${c.kind}`}`} />{c.text}<button className="quiet" onClick={() => removeCard(live, c)}>Delete</button></li>)}</ul>
+        <ul>{mine.map((c) => <li key={c.id}><span className={`chip ${paperOf(c)}`} />{c.text}<button className="quiet" onClick={() => removeCard(live, c)}>Delete</button></li>)}</ul>
       </section>
     )}
   </>
@@ -205,6 +237,7 @@ const PLACEHOLDER: Record<CardKind, string> = {
   activity: 'What bigger goal do these steps add up to?',
   persona: 'Who is this about? A name and a few words.',
   theme: 'What do these stickies say together?',
+  rule: 'One point per sticky. Say it in one breath.',
 }
 
 /* ---- Themes: vote on what the notes add up to, and help sort them ---- */
@@ -258,7 +291,10 @@ function MapList({ live, view, onWall }: { live: Live; view: View; onWall: () =>
             const notes = releases.flatMap((r) => map.cell(s.id, r?.id ?? null))
             return (
               <details key={s.id} open={view.meta.focus === s.id || undefined}>
-                <summary className="k-step">{s.text}<span>{notes.length}</span></summary>
+                <summary className="k-step"><span>{s.text}{view.meta.agents && hasAgent(s) && <small>{s.who === 'both' ? 'Person and agent' : mayOf(s).does}</small>}</span><span>{notes.length}</span></summary>
+                {view.meta.agents && hasAgent(s) && <ul>{RULES.flatMap((r) => map.rules(s.id, r.id).map((c) => (
+                  <li key={c.id} className={`r-${r.id}`}><button className="text" onClick={() => setOpen(c.id)}>{c.text}<small>{r.name}, {c.authorName}</small></button></li>
+                )))}</ul>}
                 <ul>{notes.map(row)}</ul>
               </details>
             )

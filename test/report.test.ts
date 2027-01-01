@@ -97,3 +97,12 @@ it('shows groups without themes, and themes without groups', () => {
   expect(text).toContain('People feel unsafe alone | 5 | 5 | 3')
   expect(text).not.toMatch(/Others|Volunteers/)
 })
+
+it('keeps agent rules out of the evidence, and says where they are', () => {
+  const rule = card({ id: 'g', kind: 'rule', rule: 'guardrail', text: 'Never double-book', parent: 's1', authorId: 'u9' })
+  const before = plain(toReport({ meta, cards, releases }, now))
+  expect(plain(toReport({ meta, cards: [...cards, rule], releases }, now))).toBe(before)
+  const on = plain(toReport({ meta: { ...meta, agents: true }, cards: [...cards, rule], releases }, now))
+  expect(on).not.toContain('double-book')
+  expect(on).toContain('rules for an AI agent')
+})

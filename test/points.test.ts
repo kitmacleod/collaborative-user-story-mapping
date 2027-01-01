@@ -48,3 +48,15 @@ describe('splitting with the language model', () => {
     expect(await toPoints(withModel(async () => { throw new Error('should not be asked') }), 'see the next free day', 'note')).toEqual(['See the next free day'])
   })
 })
+
+describe('rules for an agent', () => {
+  it('keeps a condition and what to do about it as one point', () => {
+    const said = 'if data is missing, then stop and tell the hydrologist'
+    expect(checkPoint('If data is missing, then stop and tell the hydrologist', 'rule')).toEqual({ stop: null, tip: null })
+    expect(splitPoints(said, 'rule')).toEqual(['If data is missing, stop and tell the hydrologist'])
+    expect(splitPoints(said)).toHaveLength(2)
+  })
+  it('still splits two rules', () => {
+    expect(splitPoints('Never publish. Never change a value.', 'rule')).toEqual(['Never publish', 'Never change a value'])
+  })
+})

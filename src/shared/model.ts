@@ -6,20 +6,49 @@ export type NoteColor = (typeof NOTE_COLORS)[number]
 /**
  * persona: who the story is about. activity > step: the backbone. note: a detail under a step.
  * theme: what a set of notes adds up to, named by the room once the map is full.
+ * rule: something agreed about the agent's part in a step. Only shown while the agent layer is on.
  */
-export type CardKind = 'persona' | 'activity' | 'step' | 'note' | 'theme'
+export type CardKind = 'persona' | 'activity' | 'step' | 'note' | 'theme' | 'rule'
+
+/** The agent layer: four things to agree for each step an AI agent does. */
+export const RULES = [
+  { id: 'goal', name: 'Goal', hint: 'What a good result looks like', ask: 'What does a good result look like?' },
+  { id: 'guardrail', name: 'Guardrail', hint: 'What it must never do', ask: 'What must the agent never do?' },
+  { id: 'handoff', name: 'Hand-off', hint: 'When a person takes over', ask: 'When does a person take over?' },
+  { id: 'recovery', name: 'Recovery', hint: 'What to do when it goes wrong', ask: 'What should it do when something goes wrong?' },
+] as const
+export type Rule = (typeof RULES)[number]['id']
+export const ruleOf = (id: Rule) => RULES.find((r) => r.id === id)!
+
+export const WHO = ['person', 'agent', 'both'] as const
+export type Who = (typeof WHO)[number]
+
+/** How far an agent may go in a step. The most cautious is first, and is the default. */
+export const MAY = [
+  { id: 'prepare', name: 'Prepare', does: 'Agent prepares', means: 'It gets things ready. A person decides.' },
+  { id: 'recommend', name: 'Recommend', does: 'Agent recommends', means: 'It suggests what to do. A person decides.' },
+  { id: 'decide', name: 'Decide', does: 'Agent decides', means: 'It acts on its own, within the guardrails.' },
+] as const
+export type May = (typeof MAY)[number]['id']
+export const mayOf = (step: Card) => MAY.find((m) => m.id === step.may) ?? MAY[0]
+export const hasAgent = (step: Card) => step.who === 'agent' || step.who === 'both'
 
 export interface Card {
   id: string
   kind: CardKind
   text: string
   color: NoteColor
-  /** Step: its activity. Note: its step. Null: not grouped yet, or waiting in the tray. */
+  /** Step: its activity. Note and rule: its step. Null: not grouped yet, or waiting in the tray. */
   parent: string | null
   /** Notes only. Null: not in a release yet. */
   release: string | null
   /** Notes only. Missing until someone puts it in a theme. */
   theme?: string | null
+  /** Rules only: which of the four it is. */
+  rule?: Rule
+  /** Steps only. Missing means a person, and the default for how far an agent may go. */
+  who?: Who
+  may?: May
   pos: number
   /** Activities only: ids of the personas who do it. */
   personas: string[]
@@ -44,6 +73,10 @@ export interface Meta {
   ends: string
   /** The step the room is talking about. Phones follow it. */
   focus: string | null
+  /** The agent layer. Missing or false: plain story mapping, and anything in the layer is kept but hidden. */
+  agents?: boolean
+  /** What the room is being asked about the step in focus. Read it through `asking`. */
+  ask?: Rule | null
   legend: Record<NoteColor, string>
   /** The groups people speak for in the room, such as landowners. Not the same as the personas in the story. */
   groups?: Group[]
@@ -80,8 +113,8 @@ export const VOTES_EACH = 5
 export const MAX_CARDS = 3000
 
 export type Op =
-  | { op: 'card.add'; id: string; kind: CardKind; text: string; color?: NoteColor; parent?: string | null; release?: string | null }
-  | { op: 'card.edit'; id: string; text?: string; color?: NoteColor; personas?: string[]; done?: boolean }
+  | { op: 'card.add'; id: string; kind: CardKind; text: string; color?: NoteColor; parent?: string | null; release?: string | null; rule?: Rule }
+  | { op: 'card.edit'; id: string; text?: string; color?: NoteColor; personas?: string[]; done?: boolean; rule?: Rule; who?: Who; may?: May }
   | { op: 'card.move'; id: string; parent: string | null; release: string | null; pos: number }
   | { op: 'card.sort'; id: string; theme: string | null }
   | { op: 'card.vote'; id: string; on: boolean }
@@ -91,9 +124,9 @@ export type Op =
   | { op: 'release.edit'; id: string; name?: string; outcome?: string; pos?: number }
   | { op: 'release.delete'; id: string }
   | { op: 'release.restore'; id: string }
-  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']>; report?: Partial<ReportNotes>; groups?: Group[] }
+  | { op: 'meta.edit'; title?: string; begins?: string; ends?: string; legend?: Partial<Meta['legend']>; report?: Partial<ReportNotes>; groups?: Group[]; agents?: boolean }
   | { op: 'speak'; for: string | null }
-  | { op: 'focus'; step: string | null }
+  | { op: 'focus'; step: string | null; ask?: Rule | null }
 
 export type Change =
   | { set: 'card'; card: Card }
@@ -129,6 +162,7 @@ export interface Layout {
   /** Notes in no theme, in story order. */
   unsorted: Card[]
   cell(step: string, release: string | null): Card[]
+  rules(step: string, rule: Rule): Card[]
 }
 
 export function layout(cards: Iterable<Card>, releaseList: Iterable<Release>): Layout {
@@ -161,10 +195,21 @@ export function layout(cards: Iterable<Card>, releaseList: Iterable<Release>): L
   const themes = all.filter((c) => c.kind === 'theme').map((theme) => ({ theme, notes: notes.filter((n) => n.theme === theme.id) }))
   const sorted = new Set(themes.flatMap((t) => t.notes))
   return {
+    rules: (step, rule) => all.filter((c) => c.kind === 'rule' && c.parent === step && c.rule === rule),
     personas: all.filter((c) => c.kind === 'persona'),
     groups, steps, releases, tray, themes, cell,
     unsorted: notes.filter((n) => !sorted.has(n)),
   }
+}
+
+/** What the room still has to agree before an agent can start, in story order. */
+export const agentGaps = (map: Layout) =>
+  map.steps.filter(hasAgent).flatMap((step) => RULES.filter((r) => !map.rules(step.id, r.id).length).map((rule) => ({ step, rule })))
+
+/** The question the room is being asked, if it still makes sense: the layer is on and an agent still does that step. */
+export function asking(meta: Meta, cards: ReadonlyMap<string, Card>): { step: Card; rule: (typeof RULES)[number] } | null {
+  const step = meta.agents && meta.ask && meta.focus ? cards.get(meta.focus) : undefined
+  return step && hasAgent(step) ? { step, rule: ruleOf(meta.ask!) } : null
 }
 
 /** Who may change or delete a card's words: its author, or the host. Anyone may move, vote and tick. */

@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  DEFAULT_LEGEND, MAX_CARDS, MAX_GROUPS, NOTE_COLORS, REPORT_NOTE_MAX, VOTES_EACH, mayEdit,
-  type Card, type Change, type Meta, type NoteColor, type Op, type Person, type Release, type Screen, type ToClient, type ToServer,
+  DEFAULT_LEGEND, MAX_CARDS, MAX_GROUPS, MAY, NOTE_COLORS, REPORT_NOTE_MAX, RULES, VOTES_EACH, WHO, hasAgent, mayEdit,
+  type Card, type Change, type Meta, type NoteColor, type Op, type Person, type Release, type Rule, type Screen, type ToClient, type ToServer,
 } from '../shared/model'
 import { checkPoint } from '../shared/points'
 import type { Env } from './env'
@@ -12,7 +12,7 @@ interface Who { id: string; name: string; host: boolean; screen: Screen }
 class Refused extends Error {}
 
 const REPORT_KEYS = ['message', 'purpose', 'next', 'setting'] as const
-const KINDS = ['persona', 'activity', 'step', 'note', 'theme']
+const KINDS = ['persona', 'activity', 'step', 'note', 'theme', 'rule']
 const str = (v: unknown, max: number, what: string): string => {
   if (typeof v !== 'string') throw new Refused(`Missing ${what}.`)
   const s = v.replace(/\s+/g, ' ').trim()
@@ -138,6 +138,7 @@ export class BoardRoom extends DurableObject<Env> {
         const text = this.point(op.text, op.kind)
         const parent = op.kind === 'note' || op.kind === 'step' ? idOrNull(op.parent) : null
         const release = op.kind === 'note' ? idOrNull(op.release) : null
+        if (op.kind === 'rule') return this.setCard(this.newRule(op, cardId, text, who))
         const card: Card = {
           id: cardId, kind: op.kind, text, color: this.color(op.color ?? 'yellow'), parent, release,
           pos: this.last((c) => c.kind === op.kind && c.parent === parent && c.release === release),
@@ -154,6 +155,18 @@ export class BoardRoom extends DurableObject<Env> {
         if (op.text !== undefined) next.text = this.point(op.text, card.kind)
         if (op.color !== undefined) next.color = this.color(op.color)
         if (op.done !== undefined) next.done = !!op.done
+        if (op.rule !== undefined) {
+          if (card.kind !== 'rule') throw new Refused('Only agent rules can change row.')
+          next.rule = this.rule(op.rule)
+        }
+        if (op.who !== undefined || op.may !== undefined) {
+          hostOnly()
+          if (card.kind !== 'step') throw new Refused('Only steps are done by a person or an agent.')
+          if (op.who !== undefined && !WHO.includes(op.who)) throw new Refused('That didn’t save.')
+          if (op.may !== undefined && !MAY.some((m) => m.id === op.may)) throw new Refused('That didn’t save.')
+          next.who = op.who ?? card.who
+          next.may = op.may ?? card.may
+        }
         if (op.personas !== undefined) {
           if (!Array.isArray(op.personas)) throw new Refused('That didn’t save.')
           next.personas = op.personas.filter((p) => this.cards.get(p)?.kind === 'persona')
@@ -164,8 +177,9 @@ export class BoardRoom extends DurableObject<Env> {
         const card = this.card(op.id)
         const parent = idOrNull(op.parent)
         const release = idOrNull(op.release)
-        const wants = card.kind === 'note' ? 'step' : card.kind === 'step' ? 'activity' : null
+        const wants = card.kind === 'note' || card.kind === 'rule' ? 'step' : card.kind === 'step' ? 'activity' : null
         if (parent && this.cards.get(parent)?.kind !== wants) throw new Refused('It can’t go there. That spot may have just been deleted.')
+        if (card.kind === 'rule' && !parent) throw new Refused('An agent rule needs a step.')
         if (release && !this.releases.has(release)) throw new Refused('That release was just deleted.')
         return this.setCard({ ...card, parent, release: card.kind === 'note' ? release : null, pos: position(op.pos) })
       }
@@ -178,6 +192,7 @@ export class BoardRoom extends DurableObject<Env> {
       }
       case 'card.vote': {
         const card = this.card(op.id)
+        if (card.kind === 'rule') throw new Refused('Agent rules are agreed, not voted on.')
         const has = card.votes.includes(who.id)
         if (has === !!op.on) return null
         if (op.on) {
@@ -243,6 +258,8 @@ export class BoardRoom extends DurableObject<Env> {
           if (!Array.isArray(op.groups) || op.groups.length > MAX_GROUPS) throw new Refused(`Keep it to ${MAX_GROUPS} groups.`)
           next.groups = op.groups.map((g) => ({ id: id(g?.id), name: str(g?.name, 40, 'group name') })).filter((g) => g.name)
         }
+        if (op.agents !== undefined) next.agents = !!op.agents
+        if (!next.agents) next.ask = null
         for (const key of REPORT_KEYS) {
           const words = op.report?.[key]
           if (words !== undefined) next.report = { ...next.report, [key]: prose(words, REPORT_NOTE_MAX, 'report text') }
@@ -258,7 +275,9 @@ export class BoardRoom extends DurableObject<Env> {
         hostOnly()
         const step = idOrNull(op.step)
         if (step && this.cards.get(step)?.kind !== 'step') throw new Refused('That step was just deleted.')
-        return this.setMeta({ ...this.meta, focus: step })
+        const ask = op.ask == null ? null : this.rule(op.ask)
+        if (ask && !(this.meta.agents && step && hasAgent(this.cards.get(step)!))) throw new Refused('An agent doesn’t do that step.')
+        return this.setMeta({ ...this.meta, focus: step, ask })
       }
       default:
         throw new Refused('This page is out of date. Reload it.')
@@ -270,6 +289,24 @@ export class BoardRoom extends DurableObject<Env> {
     const { stop } = checkPoint(text, kind)
     if (stop) throw new Refused(stop)
     return text
+  }
+
+  private rule(value: unknown): Rule {
+    const rule = RULES.find((r) => r.id === value)
+    if (!rule) throw new Refused('That kind of agent rule isn’t valid.')
+    return rule.id
+  }
+
+  /** Saved even if the layer was switched off a moment ago: what someone said is hidden, never lost. */
+  private newRule(op: Extract<Op, { op: 'card.add' }>, cardId: string, text: string, who: Who): Card {
+    const parent = id(op.parent)
+    if (this.cards.get(parent)?.kind !== 'step') throw new Refused('That step was just deleted.')
+    const rule = this.rule(op.rule)
+    return {
+      id: cardId, kind: 'rule', rule, text, color: 'yellow', parent, release: null,
+      pos: this.last((c) => c.kind === 'rule' && c.parent === parent && c.rule === rule),
+      personas: [], done: false, votes: [], authorId: who.id, authorName: who.name, createdAt: Date.now(),
+    }
   }
 
   private color(value: unknown): NoteColor {

@@ -44,7 +44,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numer
 const paragraphs = (s = '') => s.split(/\n+/).map((x) => x.trim()).filter(Boolean)
 
 export function toReport({ meta, cards, releases }: Board, now = Date.now()): Report {
-  const all = [...cards]
+  const all = [...cards].filter((c) => c.kind !== 'rule')
   const map = layout(all, releases)
   const mine = meta.report ?? {}
   const title = (c: NoteColor) => (meta.legend[c] === DEFAULT_LEGEND[c] && TITLES[c]) || meta.legend[c]
@@ -251,7 +251,7 @@ export function toReport({ meta, cards, releases }: Board, now = Date.now()): Re
     table('Groups people spoke for', ['Group', 'People'], [80, 20], [...named.map((g) => [[g.name], [String(g.people)]]), ...(others ? [[['Others'], [String(others)]]] : [])])
     text(`People chose their own group. ${others ? `Others are people who gave no group, or whose group had fewer than ${SMALLEST_GROUP} people in it, so that nobody can be picked out. ` : ''}${themes.length ? `The report says a theme stood out for a group when at least ${SMALLEST_GROUP} of its people raised it, at twice the rate of everyone else or more. This counts people, not notes, so one person repeating a point does not add weight.` : ''}`)
   }
-  text(`Storywall drafted this report on ${day(now)} by counting and quoting what was on the map. No AI was used to write it. ${Object.values(mine).some((v) => v?.trim()) ? 'The host wrote the opening message, purpose, next steps and description of the workshop, where these are included. ' : ''}Deleted notes are not counted. Names of the people who wrote each note are left out.`)
+  text(`Storywall drafted this report on ${day(now)} by counting and quoting what was on the map. No AI was used to write it. ${Object.values(mine).some((v) => v?.trim()) ? 'The host wrote the opening message, purpose, next steps and description of the workshop, where these are included. ' : ''}Deleted notes are not counted. Names of the people who wrote each note are left out.${meta.agents ? ' The map also has rules for an AI agent. They are not counted here, and are in the story map file.' : ''}`)
 
   heading(1, 'Appendix B. Every note', true)
   text(`The numbers in square brackets in this report refer to these notes. They follow the map as it was on ${day(now)}, and may change if the map does.`)

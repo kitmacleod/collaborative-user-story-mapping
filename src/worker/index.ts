@@ -195,7 +195,7 @@ async function board(request: Request, env: Env, url: URL, me: User, id: string,
 /** 35 seconds of 16 kHz mono sound. Phones stop recording at 30. */
 const MAX_AUDIO = 35 * 16_000 * 2
 
-const kindOf = (v: unknown): CardKind => (v === 'persona' || v === 'activity' || v === 'step' ? v : 'note')
+const kindOf = (v: unknown): CardKind => (v === 'persona' || v === 'activity' || v === 'step' || v === 'rule' ? v : 'note')
 
 async function newLink(env: Env, boardId: string): Promise<string> {
   const code = joinCode()

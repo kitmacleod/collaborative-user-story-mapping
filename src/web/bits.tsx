@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import QRCode from 'qrcode'
-import { NOTE_COLORS, type Meta, type NoteColor } from '../shared/model'
+import { NOTE_COLORS, RULES, type Card, type Meta, type NoteColor, type Rule } from '../shared/model'
 
 /* ---- Moving between pages ---- */
 export function go(path: string, replace = false) {
@@ -70,6 +70,25 @@ export function Swatches({ value, legend, onChange, disabled }: { value: NoteCol
         <label key={c} className={`swatch c-${c}`}>
           <input type="radio" name="color" className="sr" checked={value === c} onChange={() => onChange(c)} />
           {legend[c]}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** The class that gives a card its paper colour. */
+export const paper = ({ kind, color, rule }: Pick<Card, 'kind' | 'color' | 'rule'>) =>
+  kind === 'note' ? `c-${color}` : kind === 'rule' ? `r-${rule}` : `k-${kind}`
+
+/** Which of the four things to agree about an agent's step. */
+export function RulePicker({ value, onChange, disabled }: { value: Rule; onChange: (r: Rule) => void; disabled?: boolean }) {
+  return (
+    <fieldset className="swatches" disabled={disabled}>
+      <legend className="sr">Kind of agent rule</legend>
+      {RULES.map((r) => (
+        <label key={r.id} className={`swatch r-${r.id}`}>
+          <input type="radio" name="rule" className="sr" checked={value === r.id} onChange={() => onChange(r.id)} />
+          {r.name}
         </label>
       ))}
     </fieldset>

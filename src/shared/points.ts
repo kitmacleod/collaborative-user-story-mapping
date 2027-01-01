@@ -38,6 +38,10 @@ const JOIN = /\s*(?:[;\n•]+|,?\s+\b(?:and\s+then|and\s+also|and\s+after\s+that
 const pieces = (text: string) =>
   text.split(/\n+/).flatMap(sentences).flatMap((s) => s.split(JOIN)).map((s) => s.trim()).filter(Boolean)
 
+/** "If data is missing, then stop" is one rule for an agent, not two points. */
+const IF_THEN = /(\b(?:if|when|whenever|once|unless)\b[^.;!?\n]*?),?\s+then\b,?/gi
+const oneRule = (text: string, kind: CardKind) => (kind === 'rule' ? text.replace(IF_THEN, '$1,') : text)
+
 const FILLER = /^(?:(?:um+|uh+|er+|erm|ah|oh|so|ok|okay|well|right|like|yeah|and|also|then|maybe|basically|i think|i guess|you know)\b[\s,]*)+/i
 const HEDGE = /,?\s*\b(?:um+|uh+|erm|you know|i mean)\b,?/gi
 
@@ -50,7 +54,7 @@ export function tidy(raw: string): string {
 }
 
 /** Split speech into one-point notes by its joins. Used when the language model isn't available. */
-export const splitPoints = (text: string): string[] => pieces(text).map(tidy).filter((s) => /\p{L}|\p{N}/u.test(s))
+export const splitPoints = (text: string, kind: CardKind = 'note'): string[] => pieces(oneRule(text, kind)).map(tidy).filter((s) => /\p{L}|\p{N}/u.test(s))
 
 export function checkPoint(raw: string, kind: CardKind = 'note'): PointCheck {
   const text = raw.trim()
@@ -61,13 +65,14 @@ export function checkPoint(raw: string, kind: CardKind = 'note'): PointCheck {
     return text.length > 60 ? no('Keep it to a name and who they are.') : { stop: null, tip: null }
   }
   if (count < 2) return no('One word isn’t a full point. Say what happens.')
-  const n = pieces(text).length
+  const n = pieces(oneRule(text, kind)).length
   if (n > 1) return no(`That’s ${n} points. Put each one on its own sticky.`)
   if (count > MAX_WORDS || text.length > MAX_CHARS) return no(`Too long to read across a room. Keep it under ${MAX_WORDS + 1} words.`)
   if (kind === 'activity' || kind === 'step') {
     if (VAGUE.test(text)) return { stop: null, tip: `“${words(text)[0]}” is vague. What are they really doing?` }
     if (/^(the|a|an|our|my)\b/i.test(text)) return { stop: null, tip: 'Start with a verb: what does someone do here?' }
   }
+  if (kind === 'rule' && /^(if|when|whenever|once|unless)\b/i.test(text)) return { stop: null, tip: null }
   if (/\s(and|or|plus|as well as)\s/i.test(text) && count > 7) return { stop: null, tip: 'Is this two points? If so, split it.' }
   return { stop: null, tip: null }
 }
