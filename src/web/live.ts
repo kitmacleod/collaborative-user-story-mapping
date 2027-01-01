@@ -200,7 +200,7 @@ export class Live {
       if (op.op === 'card.add') {
         if (cards.has(op.id)) continue
         cards.set(op.id, {
-          id: op.id, kind: op.kind, text: op.text, color: op.color ?? 'yellow', parent: op.parent ?? null, release: op.release ?? null,
+          id: op.id, kind: op.kind, rule: op.rule, text: op.text, color: op.color ?? 'yellow', parent: op.parent ?? null, release: op.release ?? null,
           pos: 1e9 + cards.size, personas: [], done: false, votes: [], authorId: me, authorName: this.user.name, createdAt: Date.now(),
         })
       } else if (op.op === 'card.edit' || op.op === 'card.move') {
@@ -222,7 +222,7 @@ export class Live {
         const { op: _, ...patch } = op
         if (release) releases.set(op.id, { ...release, ...patch })
       } else if (op.op === 'release.delete') releases.delete(op.id)
-      else if (op.op === 'focus') meta = { ...meta, focus: op.step }
+      else if (op.op === 'focus') meta = { ...meta, focus: op.step, ask: op.ask ?? null }
       else if (op.op === 'meta.edit') {
         const { op: _, legend, report, ...patch } = op
         meta = { ...meta, ...patch, legend: { ...meta.legend, ...legend }, report: { ...meta.report, ...report } }

@@ -1,8 +1,9 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { NOTE_COLORS, type Card, type NoteColor, type Release } from '../shared/model'
+import { agentGaps, asking, hasAgent, mayOf, NOTE_COLORS, RULES, type Card, type NoteColor, type Release, type Rule } from '../shared/model'
 import type { BoardInfo } from './api'
-import { Qr, go } from './bits'
+import { download, fileName, go, paper, Qr } from './bits'
 import { attempt, CardDialog, type Draft } from './CardDialog'
+import { toStorymapMd } from '../shared/export'
 import { useDrag, type Drop } from './drag'
 import type { Live, View } from './live'
 import { ReleaseDialog } from './ReleaseDialog'
@@ -25,9 +26,19 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
     const step = index === null ? null : map.steps[index]?.id
     if (step !== undefined) void attempt(live.do({ op: 'focus', step }))
   }, [live, map])
+  const agents = !!meta.agents
+  const asked = asking(meta, view.cards)
+  const gaps = agents ? agentGaps(map) : []
+  const ask = (step: string, rule: Rule) => void attempt(live.do({ op: 'focus', step, ask: rule }))
+  const askedAt = gaps.findIndex((g) => g.step.id === asked?.step.id && g.rule.id === asked.rule.id)
+  /* The gap after this one. If this one is already answered, the next one in story order. */
+  const nextGap = asked && (askedAt >= 0 ? gaps[askedAt + 1] ?? (askedAt > 0 ? gaps[0] : undefined)
+    : gaps.find((g) => map.steps.indexOf(g.step) > at || (g.step.id === asked.step.id && RULES.indexOf(g.rule) > RULES.indexOf(asked.rule))) ?? gaps[0])
+  const askedKey = asked ? `${asked.step.id}|${asked.rule.id}` : null
   useEffect(() => {
     if (at < 0 || !view.host || open) return
     const key = (e: KeyboardEvent) => {
+      if (askedKey && e.key !== 'Escape') return
       if (e.key === 'ArrowRight') walk(at + 1)
       else if (e.key === 'ArrowLeft') walk(at - 1)
       else if (e.key === 'Escape') walk(null)
@@ -36,10 +47,10 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [at, view.host, walk, open])
+  }, [at, view.host, walk, open, askedKey])
   useEffect(() => {
-    if (meta.focus) document.querySelector(`[data-near="${meta.focus}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [meta.focus])
+    if (meta.focus) document.querySelector(askedKey ? `[data-rule="${askedKey}"]` : `[data-near="${meta.focus}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [meta.focus, askedKey])
 
   /* While walking the map, keep what people are adding in sight. */
   const newest = [...view.fresh].at(-1)
@@ -57,9 +68,11 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
   })
   const endCol = col
   const columns = groups.flatMap((g) => g.cols)
+  /** Release lines start below the steps, or below the agent layer when it's on. */
+  const firstBand = agents ? 4 + RULES.length : 3
   const bands: (Release | null)[] = [...map.releases, null]
   const sticky = (card: Card) => (
-    <Sticky key={card.id} card={card} view={view} dim={!!only && card.color !== only} lifted={dragging?.card.id === card.id} drop={dragging?.drop} grab={grab} onOpen={openCard} />
+    <Sticky key={card.id} card={card} view={view} dim={!!only && (card.kind === 'rule' || card.color !== only)} lifted={dragging?.card.id === card.id} drop={dragging?.drop} grab={card.kind === 'rule' ? undefined : grab} onOpen={openCard} />
   )
   const opened = open && typeof open === 'object' && 'card' in open ? view.cards.get(open.card) : undefined
   const joinUrl = info ? `${location.origin}/join/${info.joinCode}` : ''
@@ -125,7 +138,7 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
                         style={{ gridColumn: col, gridRow: 2 }} data-zone={`step|${g.activity?.id ?? ''}`} data-near={step?.id}
                       >
                         {step && (
-                          <button className={`card k-step${dragging?.card.id === step.id ? ' lifted' : ''}${meta.focus === step.id ? ' focus' : ''}${view.fresh.has(step.id) ? ' fresh' : ''}`} onPointerDown={grab(step)} onClick={() => openCard(step)}>{step.text}</button>
+                          <button className={`card k-step${dragging?.card.id === step.id ? ' lifted' : ''}${meta.focus === step.id ? ' focus' : ''}${view.fresh.has(step.id) ? ' fresh' : ''}${agents ? ' by' : ''}`} onPointerDown={grab(step)} onClick={() => openCard(step)}><span>{step.text}</span>{agents && <DoneBy step={step} />}</button>
                         )}
                       </div>
                     ))}
@@ -139,8 +152,27 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
                   <button className="ghost small" onClick={() => setOpen({ draft: { kind: 'step', parent: null, release: null } })}>Add loose step</button>
                 </div>
 
+                {agents && <>
+                  <div className="tape agent" style={{ gridRow: 3 }}>
+                    <span className="tape-label"><strong>Agent layer</strong> What the agent may do, and when a person takes over</span>
+                    <span className="count">{gaps.length ? many(gaps.length, 'gap') : map.steps.some(hasAgent) ? 'No gaps' : ''}</span>
+                  </div>
+                  {RULES.map((r, i) => <div key={r.id} className="rule-head" style={{ gridRow: 4 + i }}><strong>{r.name}</strong>{r.hint}</div>)}
+                  {columns.map(({ step, col }) => step && (hasAgent(step) ? RULES.map((r, i) => {
+                    const agreed = map.rules(step.id, r.id)
+                    const add = () => setOpen({ draft: { kind: 'rule', rule: r.id, parent: step.id, release: null } })
+                    return (
+                      <div key={`${step.id}|${r.id}`} className={`cell note-cell rule-cell${askedKey === `${step.id}|${r.id}` ? ' asked' : ''}`} style={{ gridColumn: col, gridRow: 4 + i }} data-rule={`${step.id}|${r.id}`}>
+                        {agreed.map(sticky)}
+                        {!agreed.length && <button className="gap" onClick={() => (view.host ? ask(step.id, r.id) : add())}>Nothing agreed yet<span>{view.host ? 'Ask the room' : 'Add it'}</span></button>}
+                        <button className="ghost add-note" aria-label={`Add a ${r.name.toLowerCase()} for ${step.text}`} onClick={add}>+</button>
+                      </div>
+                    )
+                  }) : <p key={step.id} className="by-person" style={{ gridColumn: col, gridRow: `4 / ${firstBand}` }}>A person does this</p>))}
+                </>}
+
                 {bands.map((release, i) => {
-                  const row = 3 + i * 2
+                  const row = firstBand + i * 2
                   const count = columns.reduce((n, c) => n + (c.step ? map.cell(c.step.id, release?.id ?? null).length : 0), 0)
                   return (
                     <Fragment key={release?.id ?? 'none'}>
@@ -173,6 +205,17 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
         {side && (
           <aside>
             {sorting ? <section className="tray"><h2>Finding themes</h2><p>Read the stickies, then group the ones that say the same thing. Name each group with what they say together, and vote on the themes that matter most. Anyone can move a sticky, here or on their phone.</p></section> : <section className="tray" data-zone="note||">
+              {agents && <div className="gaps">
+                <h2>Gap check{gaps.length > 0 && ` (${gaps.length})`}</h2>
+                {!map.steps.some(hasAgent) ? <p>{view.host ? 'Click a step an AI agent will do, and choose Agent or Both.' : 'The host hasn’t given any steps to an agent yet.'}</p>
+                  : !gaps.length ? <p>Every agent step has a goal, a guardrail, a hand-off and a recovery.</p>
+                  : <ul>{gaps.map((g) => (
+                    <li key={`${g.step.id}|${g.rule.id}`}><span><strong>{g.step.text}</strong>No {g.rule.name.toLowerCase()} yet</span>
+                      {view.host && <button onClick={() => ask(g.step.id, g.rule.id)} aria-pressed={askedKey === `${g.step.id}|${g.rule.id}`}>Ask</button>}
+                    </li>
+                  ))}</ul>}
+                {map.steps.some(hasAgent) && <button onClick={() => download(`${fileName(meta.title)}.storymap.md`, toStorymapMd({ meta, cards: view.cards.values(), releases: view.releases.values() }), 'text/markdown')}>Download for an agent</button>}
+              </div>}
               <h2>To place{map.tray.length > 0 && ` (${map.tray.length})`}</h2>
               {map.tray.length ? <div className="tray-list">{map.tray.map(sticky)}</div> : <p>Stickies that aren’t under a step yet wait here. Drag them onto the map.</p>}
             </section>}
@@ -192,8 +235,13 @@ export function Wall({ live, view, info, onInfo, onPhone }: { live: Live; view: 
 
       {at >= 0 && (
         <div className="walk" role="region" aria-label="Walk the map">
-          <p><span>Step {at + 1} of {map.steps.length}</span><strong>{map.steps[at]!.text}</strong></p>
-          {view.host && <>
+          {asked ? <p><span>{asked.step.text}</span><strong>{asked.rule.ask}</strong></p>
+            : <p><span>Step {at + 1} of {map.steps.length}</span><strong>{map.steps[at]!.text}</strong></p>}
+          {view.host && asked && <>
+            {nextGap && <button className="primary" onClick={() => ask(nextGap.step.id, nextGap.rule.id)}>Next gap</button>}
+            <button onClick={() => walk(null)}>Stop</button>
+          </>}
+          {view.host && !asked && <>
             <button disabled={at === 0} onClick={() => walk(at - 1)}>Back</button>
             <button className="primary" disabled={at === map.steps.length - 1} onClick={() => walk(at + 1)}>Next step</button>
             <button onClick={() => walk(null)}>Stop</button>
@@ -241,6 +289,19 @@ function Themes({ view, sticky, over, onOpen, onAdd }: { view: View; sticky: (c:
   )
 }
 
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/** Along the foot of a step: a person, an agent, or both. */
+function DoneBy({ step }: { step: Card }) {
+  const does = mayOf(step).does
+  return (
+    <span className="done-by">
+      {step.who !== 'agent' && <b>Person</b>}
+      {hasAgent(step) && <b className="agent">{step.who === 'both' ? <span aria-label={does}>Agent</span> : does}</b>}
+    </span>
+  )
+}
+
 const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`
 
 function dropClass(base: string, drop: Drop | null | undefined, zone: string, id?: string) {
@@ -251,15 +312,15 @@ function dropClass(base: string, drop: Drop | null | undefined, zone: string, id
 
 function Sticky({ card, view, dim, lifted, drop, grab, onOpen }: {
   card: Card; view: View; dim: boolean; lifted: boolean; drop?: Drop | null
-  grab: ReturnType<typeof useDrag>['grab']; onOpen: (c: Card) => void
+  grab?: ReturnType<typeof useDrag>['grab']; onOpen: (c: Card) => void
 }) {
   const line = drop?.near === card.id ? (drop.after ? ' drop-below' : ' drop-above') : ''
-  const cls = `card c-${card.color}${dim ? ' dim' : ''}${lifted ? ' lifted' : ''}${card.done ? ' done' : ''}${view.fresh.has(card.id) ? ' fresh' : ''}${line}`
+  const cls = `card ${paper(card)}${dim ? ' dim' : ''}${lifted ? ' lifted' : ''}${card.done ? ' done' : ''}${view.fresh.has(card.id) ? ' fresh' : ''}${line}`
   return (
-    <button className={cls} data-card={card.id} onPointerDown={grab(card)} onClick={() => onOpen(card)}>
+    <button className={cls} data-card={card.id} onPointerDown={grab?.(card)} onClick={() => onOpen(card)}>
       <span>{card.text}</span>
       <small>
-        {view.fresh.has(card.id) ? card.authorName : card.color !== 'yellow' && view.meta.legend[card.color]}
+        {view.fresh.has(card.id) ? card.authorName : card.kind === 'note' && card.color !== 'yellow' && view.meta.legend[card.color]}
         {card.votes.length > 0 && <b className="votes" aria-label={`${card.votes.length} votes`}>{card.votes.length <= 5 ? '●'.repeat(card.votes.length) : `● ${card.votes.length}`}</b>}
       </small>
     </button>

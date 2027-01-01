@@ -184,6 +184,36 @@ describe('the live room', () => {
     wall.drop(); phone.drop()
   })
 
+  it('runs the agent layer: off at first, switched by the host, and hidden rather than deleted', async () => {
+    const opened = await open(board, host, 'wall'), wall = opened.client!, phone = (await open(board, guest)).client!
+    const step = nid(), goal = nid(), late = nid()
+    expect((opened.snap as any).meta.agents).toBeFalsy()
+    await wall.do({ op: 'card.add', id: step, kind: 'step', text: 'Draft the rainfall section' })
+    expect((await phone.do({ op: 'meta.edit', agents: true })).t).toBe('refused')
+    expect((await wall.do({ op: 'focus', step, ask: 'goal' })).t).toBe('refused')
+    await wall.do({ op: 'meta.edit', agents: true })
+    expect((await phone.do({ op: 'card.edit', id: step, who: 'agent' })).t).toBe('refused')
+    expect((await wall.do({ op: 'card.edit', id: step, who: 'robot' as any })).t).toBe('refused')
+    expect((await wall.do({ op: 'card.edit', id: goal, may: 'decide' })).t).toBe('refused')
+    expect(await wall.do({ op: 'card.edit', id: step, who: 'agent', may: 'recommend' })).toMatchObject({ change: { card: { who: 'agent', may: 'recommend' } } })
+    expect(await wall.do({ op: 'focus', step, ask: 'goal' })).toMatchObject({ change: { meta: { focus: step, ask: 'goal' } } })
+
+    expect(await phone.do({ op: 'card.add', id: goal, kind: 'rule', rule: 'goal', text: 'A draft the hydrologist can check', parent: step })).toMatchObject({ change: { card: { kind: 'rule', rule: 'goal', parent: step } } })
+    expect((await phone.do({ op: 'card.add', id: nid(), kind: 'rule', rule: 'nope' as any, text: 'Never publish', parent: step })).t).toBe('refused')
+    expect((await phone.do({ op: 'card.add', id: nid(), kind: 'rule', rule: 'goal', text: 'Never publish', parent: goal })).t).toBe('refused')
+    expect((await phone.do({ op: 'card.vote', id: goal, on: true })).t).toBe('refused')
+    expect((await phone.do({ op: 'card.move', id: goal, parent: null, release: null, pos: 1 })).t).toBe('refused')
+    expect(await phone.do({ op: 'card.edit', id: goal, rule: 'handoff' })).toMatchObject({ change: { card: { rule: 'handoff' } } })
+
+    expect(await wall.do({ op: 'meta.edit', agents: false })).toMatchObject({ change: { meta: { agents: false, ask: null } } })
+    expect((await phone.do({ op: 'card.add', id: late, kind: 'rule', rule: 'recovery', text: 'Stop and ask', parent: step })).t).toBe('change')
+    wall.drop(); phone.drop()
+    const again = await open(board, host, 'wall'), cards = (again.snap as any).cards
+    expect(cards.filter((c: any) => c.kind === 'rule')).toHaveLength(2)
+    expect(cards.find((c: any) => c.id === step)).toMatchObject({ who: 'agent', may: 'recommend' })
+    again.client!.drop()
+  })
+
   it('survives rubbish', async () => {
     const phone = (await open(board, guest)).client!
     for (const op of [null, {}, { op: 'nope' }, { op: 'card.add', id: '../x', kind: 'note', text: 'A b' }, { op: 'card.move', id: 'x', pos: NaN }]) {

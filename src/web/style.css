@@ -36,6 +36,9 @@ h3 { font-size: 1rem; }
 .k-activity { background: var(--activity); }
 .k-step { background: var(--step); }
 .k-persona { background: var(--paper); }
+/* Agent rules are white. A recovery is pink, like the "what goes wrong" stickies it answers. */
+.r-goal, .r-guardrail, .r-handoff { background: var(--paper); }
+.r-recovery { background: var(--pink); }
 
 /* ---- Controls ---- */
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -137,7 +140,7 @@ label > input:not([type='checkbox']), label > select, label > textarea { margin-
 }
 .card.c-yellow:hover { background: var(--yellow); } .card.c-green:hover { background: var(--green); } .card.c-pink:hover { background: var(--pink); }
 .card.c-purple:hover { background: var(--purple); } .card.c-sand:hover { background: var(--sand); }
-.card.k-activity:hover { background: var(--activity); } .card.k-step:hover { background: var(--step); } .card.k-persona:hover { background: var(--paper); }
+.card.k-activity:hover { background: var(--activity); } .card.k-step:hover { background: var(--step); } .card:is(.k-persona, .r-goal, .r-guardrail, .r-handoff):hover { background: var(--paper); } .card.r-recovery:hover { background: var(--pink); }
 .card:hover { box-shadow: 0 10px 8px -6px rgb(23 38 46 / .6); }
 .card small { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 500; line-height: 1.2; }
 .card small:empty { display: none; }
@@ -159,7 +162,7 @@ label > input:not([type='checkbox']), label > select, label > textarea { margin-
 /* The steps stay in view while the room looks at releases further down. */
 .step-cell { padding: 6px 0 14px; min-height: 102px; }
 .step-cell, .post { position: sticky; top: 0; z-index: 5; }
-.step-back { grid-area: 2 / 1 / 3 / -1; position: sticky; top: 0; z-index: 4; height: 102px; margin: 0 -8px; background: var(--plaster); }
+.step-back { grid-area: 2 / 1 / 3 / -1; position: sticky; top: 0; z-index: 4; align-self: stretch; margin: 0 -8px; background: var(--plaster); }
 .post { margin-top: 6px; top: 6px; }
 .ghost, .ghost:hover:not(:disabled) { border: 1.5px dashed var(--ink-soft); background: none; color: var(--ink); font-weight: 500; }
 .ghost:hover:not(:disabled) { border-style: solid; }
@@ -196,7 +199,25 @@ label > input:not([type='checkbox']), label > select, label > textarea { margin-
 .tape strong { font-size: 18px; }
 .tape.none { background: var(--plaster-deep); color: var(--ink); }
 .tape-label { font-weight: 600; position: sticky; left: 20px; }
+.tape.agent { background: var(--ink); font-size: 15px; }
+.tape.agent strong { margin-right: 10px; }
 .count { font-size: 13px; }
+.tape.agent .count { font-size: 15px; font-weight: 650; }
+/* The agent layer: who does each step, then one row for each thing to agree. */
+.card.by { padding: 0; }
+.card.by > span:first-child { padding: 9px 10px 0; }
+.done-by { display: flex; font-size: 12.5px; text-align: center; }
+.done-by b { flex: 1; padding: 3px; background: var(--paper); font-weight: 650; }
+.done-by .agent { background: var(--ink); color: #fff; }
+.rule-head { font-size: 12px; line-height: 1.25; padding-top: 3px; }
+.rule-head strong { display: block; font-size: 15px; }
+.by-person { align-self: stretch; margin-bottom: 12px; display: grid; place-content: center; text-align: center; padding: 10px; font-size: 14px; color: #3c4c55; background: rgb(201 210 212 / .55); }
+.gap, .gap:hover:not(:disabled) { border: 2px dashed var(--stop); border-radius: 0; background: #fbeeed; color: #7a130d; min-height: 74px; padding: 7px 8px; text-align: left; font-size: 14px; line-height: 1.2; }
+.gap span { display: block; margin-top: 5px; text-decoration: underline; text-underline-offset: 3px; }
+.rule-cell.asked { background: rgb(31 111 181 / .2); box-shadow: 0 0 0 5px var(--tape); }
+.rule-cell { padding-bottom: 0; margin-bottom: 12px; min-height: 74px; }
+/* In the corner rather than underneath, so the four rows stay close together. */
+.rule-cell .add-note, .rule-cell .add-note:hover:not(:disabled) { position: absolute; z-index: 1; right: 4px; bottom: 4px; width: 30px; height: 30px; padding: 0; background: var(--paper); }
 .note-cell { display: grid; gap: 9px; padding-bottom: 12px; min-height: 60px; align-self: stretch; align-content: start; }
 .note-cell.focus { background: rgb(31 111 181 / .13); box-shadow: 0 0 0 5px rgb(31 111 181 / .13); }
 .note-cell.over, .cell.over { background: rgb(23 38 46 / .12); box-shadow: 0 0 0 5px rgb(23 38 46 / .12); }
@@ -215,6 +236,10 @@ aside section { padding: .9rem; }
 aside p { font-size: .92rem; color: var(--ink-soft); }
 .tray { overflow: auto; display: grid; gap: .7rem; align-content: start; }
 .tray-list { display: grid; gap: 9px; }
+.gaps { display: grid; gap: .6rem; justify-items: start; padding-bottom: 1rem; border-bottom: 1.5px solid var(--ink); }
+.gaps ul { width: 100%; }
+.gaps li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--plaster-deep); font-size: .92rem; line-height: 1.25; }
+.gaps li strong { display: block; }
 .join { display: grid; grid-template-columns: 100px 1fr; gap: .75rem; align-items: center; background: var(--ink); color: #fff; }
 .join p { color: inherit; overflow-wrap: anywhere; font-size: .85rem; }
 .qr-button { padding: 0; border: 0; line-height: 0; border-radius: 0; }
@@ -249,6 +274,16 @@ aside p { font-size: .92rem; color: var(--ink-soft); }
 .note-input.k-persona { border: 1.5px solid var(--ink); }
 .checks { display: grid; gap: .4rem; }
 .checks legend, .legend-edit legend { font-weight: 600; margin-bottom: .35rem; }
+.choice { display: flex; flex-wrap: wrap; }
+.choice legend { font-weight: 600; margin-bottom: .35rem; }
+.choice label { padding: .45rem .9rem; border: 1.5px solid var(--ink); margin-right: -1.5px; cursor: pointer; }
+.choice label:has(:checked) { background: var(--ink); color: #fff; }
+.choice label:has(:focus-visible) { outline: 3px solid var(--tape); outline-offset: 2px; z-index: 1; }
+.choice .hint { flex-basis: 100%; margin-top: .35rem; }
+.agreed { margin: 0; display: grid; gap: .5rem; }
+.agreed > div { display: grid; grid-template-columns: 6rem 1fr; }
+.agreed dt { font-weight: 600; }
+.agreed dd { margin: 0; }
 .legend-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; }
 .legend-edit legend, .legend-edit .hint { grid-column: 1 / -1; }
 .legend-edit label { display: flex; align-items: center; gap: .5rem; }
@@ -272,6 +307,8 @@ aside p { font-size: .92rem; color: var(--ink-soft); }
 .speak { display: grid; gap: .6rem; background: var(--paper); padding: 1rem; }
 .speaks { color: var(--ink-soft); font-size: .95rem; }
 .target { display: grid; gap: .5rem; }
+.question { background: var(--ink); color: #fff; padding: .8rem 1rem; }
+.question h2 { font-size: 1.4rem; }
 .pads { position: relative; display: grid; gap: .8rem; }
 .pads .pad { justify-items: stretch; }
 .pads .pad > button { justify-self: start; }
@@ -299,7 +336,7 @@ aside p { font-size: .92rem; color: var(--ink-soft); }
 .list li { display: flex; align-items: stretch; }
 .list li button, .list li button:hover { background: none; border: 0; }
 .list .text { flex: 1; text-align: left; padding: .7rem; font-weight: 560; }
-.list .text small { display: block; font-weight: 400; }
+.list .text small, .list summary small { display: block; font-weight: 400; }
 .list .vote { min-width: 3.6rem; border-left: 1.5px solid rgb(23 38 46 / .2) !important; border-radius: 0; opacity: .75; }
 .list .vote[aria-pressed='true'], .list .vote[aria-pressed='true']:hover { background: var(--ink); color: #fff; opacity: 1; }
 .list li.done .text { text-decoration: line-through; }

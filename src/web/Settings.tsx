@@ -31,8 +31,8 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
       {view.host && (
         <form onSubmit={(e) => {
           e.preventDefault()
-          const { title, begins, ends, legend, groups } = meta
-          void attempt(live.do({ op: 'meta.edit', title, begins, ends, legend, ...(groups && { groups }) }))
+          const { title, begins, ends, legend, groups, agents } = meta
+          void attempt(live.do({ op: 'meta.edit', title, begins, ends, legend, agents: !!agents, ...(groups && { groups }) }))
           onClose()
         }}>
           <label>Map name<input required maxLength={80} value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label>
@@ -55,6 +55,10 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
             ))}
             {(meta.groups?.length ?? 0) < MAX_GROUPS && <button type="button" onClick={() => setMeta({ ...meta, groups: [...(meta.groups ?? []), { id: crypto.randomUUID(), name: '' }] })}>Add a group</button>}
           </fieldset>
+          <fieldset className="checks"><legend>Agent layer</legend>
+            <label className="check"><input type="checkbox" checked={!!meta.agents} onChange={(e) => setMeta({ ...meta, agents: e.target.checked })} />Plan which steps an AI agent does</label>
+            <p className="hint">Adds four rows for each agent step: goal, guardrail, hand-off and recovery. Turning it off hides them and keeps what people said.</p>
+          </fieldset>
           <footer><button className="primary">Save settings</button></footer>
         </form>
       )}
@@ -65,7 +69,7 @@ export function Settings({ live, view, info, onInfo, onPhone, onClose }: { live:
           <button onClick={() => download(`${file}.storymap.md`, toStorymapMd(board), 'text/markdown')}>Story map file (.md)</button>
           <button onClick={() => download(`${file}.csv`, toCsv(board), 'text/csv')}>Spreadsheet (.csv)</button>
         </div>
-        <p>The report is a short draft for Word or PDF, with every sticky in an appendix. The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.</p>
+        <p>The report is a short draft for Word or PDF, with every sticky in an appendix. The story map file opens in Jeff Patton’s Story Mapping plugin for Claude.{view.meta.agents && ' It includes the agent layer, so you can give it to Claude or another agent to work from.'}</p>
       </section>
       <section>
         <h3>People</h3>
