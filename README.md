@@ -72,6 +72,8 @@ npm run test:room    # 30 people at once, with npm run dev running
 
 [How Storywall is built, and why](docs/how-storywall-is-built.md) covers the architecture, the decisions behind it, and which parts are solid or still basic.
 
+[Connecting agents with MCP](docs/mcp-access.md) is a proposal, not built yet, for letting Claude and other agents read a map directly.
+
 ## Licence and credits
 
 Storywall's code is under the [MIT licence](LICENSE).
